@@ -1,0 +1,54 @@
+{% extends "base.html" %}
+{% block title %}예약 내역 조회 - 화장실청소하는청년{% endblock %}
+
+{% block body %}
+<div class="customer-shell">
+  <header class="customer-header">
+    <a href="{{ url_for('customer_home') }}" class="brand">
+      <span class="brand-icon">←</span>
+      <span>예약 내역 조회</span>
+    </a>
+  </header>
+
+  <main class="customer-main">
+    <section class="form-card">
+      <div class="form-group">
+        <label class="form-label">인증된 휴대전화 번호</label>
+        <div class="inline-row">
+          <input type="tel" class="form-input" value="010-1234-5678" readonly />
+          <button type="button" class="btn btn-outline btn-sm" onclick="showToast('세션이 유효합니다. (잔여 28분)')">재인증</button>
+        </div>
+      </div>
+    </section>
+
+    <section class="section-block">
+      <h2 class="section-title">신청한 예약 목록 ({{ reservations|length }}건)</h2>
+      {% for r in reservations %}
+      <article class="panel-card" style="margin-bottom:0;">
+        <div class="job-top">
+          <span style="font-weight:800;font-size:15px;">{{ r.number }}</span>
+          <span class="badge {% if r.status == 'PENDING' %}badge-pending{% elif r.status == 'CONFIRMED' %}badge-confirmed{% elif r.status == 'COMPLETED' %}badge-completed{% else %}badge-cancelled{% endif %}">
+            {{ r.status_label }}
+          </span>
+        </div>
+        <p style="font-size:14px;color:var(--text-secondary);margin-bottom:4px;">{{ r.date }} {{ r.time }} · 화장실 {{ r.bathrooms }}개</p>
+        <p style="font-size:14px;color:var(--text);font-weight:600;margin-bottom:12px;">{{ r.address }}</p>
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+          <span style="font-size:13px;color:var(--text-secondary);">
+            결제: <strong>{{ r.payment_label }}</strong>
+            {% if r.amount %} ({{ "{:,}".format(r.amount) }}원){% endif %}
+          </span>
+          <div style="display:flex;gap:8px;">
+            {% if r.status == 'COMPLETED' %}
+              <a href="{{ url_for('customer_results') }}" class="btn btn-primary btn-sm">결과·리뷰 보기</a>
+            {% elif r.status in ['PENDING', 'CONFIRMED'] %}
+              <button type="button" class="btn btn-danger-soft btn-sm" onclick="showToast('예약 취소 시 상태가 취소로 기록되고 잔여 수용 건수가 복구됩니다.')">예약 취소</button>
+            {% endif %}
+          </div>
+        </div>
+      </article>
+      {% endfor %}
+    </section>
+  </main>
+</div>
+{% endblock %}

@@ -1,0 +1,247 @@
+{% extends "base.html" %}
+{% block title %}관리자 페이지 - 화장실청소하는청년{% endblock %}
+
+{% block body %}
+<div class="admin-layout">
+  <!-- 좌측 다크 네이비 사이드바 -->
+  <aside class="admin-sidebar">
+    <div class="admin-sidebar-title">관리자 페이지</div>
+    <nav class="admin-menu">
+      <button type="button" class="admin-menu-btn active" data-tab="tab-dashboard">대시보드</button>
+      <button type="button" class="admin-menu-btn" data-tab="tab-reservations">예약 관리</button>
+      <button type="button" class="admin-menu-btn" data-tab="tab-workers">작업자 관리</button>
+      <button type="button" class="admin-menu-btn" data-tab="tab-schedule">일정 관리</button>
+      <button type="button" class="admin-menu-btn" data-tab="tab-payments">결제·지출 관리</button>
+      <button type="button" class="admin-menu-btn" data-tab="tab-stats">통계 조회</button>
+      <button type="button" class="admin-menu-btn" data-tab="tab-reviews">리뷰 관리</button>
+      <button type="button" class="admin-menu-btn" data-tab="tab-demo">알림·시연 설정</button>
+    </nav>
+  </aside>
+
+  <!-- 우측 메인 컨텐츠 -->
+  <main class="admin-content">
+    <!-- 1. 대시보드 -->
+    <section id="tab-dashboard" class="admin-tab-panel active">
+      <h1 class="page-title">운영 현황</h1>
+      <div class="kpi-grid">
+        <div class="kpi-card">
+          <div class="kpi-label">오늘 예약</div>
+          <div class="kpi-value">{{ kpi.today_total }}건</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">확정 대기</div>
+          <div class="kpi-value" style="color:var(--amber-text);">{{ kpi.pending_count }}건</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">작업 완료</div>
+          <div class="kpi-value" style="color:var(--green-text);">{{ kpi.completed_count }}건</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">오늘 매출</div>
+          <div class="kpi-value" style="color:var(--primary);">{{ "{:,}".format(kpi.today_revenue) }}원</div>
+        </div>
+      </div>
+
+      <div class="panel-card">
+        <div class="panel-title">
+          <span>최근 예약 현황</span>
+          <button type="button" class="btn btn-outline btn-sm" onclick="document.querySelector('[data-tab=tab-reservations]').click()">전체 보기</button>
+        </div>
+        {% for r in reservations %}
+        <div class="list-row">
+          <div>
+            <div style="font-weight:800;font-size:15px;">{{ r.short_id }} · {{ r.customer_name }}</div>
+            <div style="font-size:13px;color:var(--text-secondary);">{{ r.date }} {{ r.time }} · {{ r.address }}</div>
+          </div>
+          <span class="badge {% if r.status == 'PENDING' %}badge-pending{% elif r.status == 'CONFIRMED' %}badge-confirmed{% elif r.status == 'COMPLETED' %}badge-completed{% else %}badge-cancelled{% endif %}">
+            {{ r.status_label }}
+          </span>
+        </div>
+        {% endfor %}
+      </div>
+    </section>
+
+    <!-- 2. 예약 관리 -->
+    <section id="tab-reservations" class="admin-tab-panel">
+      <h1 class="page-title">예약 관리</h1>
+      <div class="panel-card">
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>예약번호</th>
+                <th>고객명</th>
+                <th>일시</th>
+                <th>담당 작업자</th>
+                <th>최종 금액</th>
+                <th>진행 상태</th>
+                <th>관리</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for r in reservations %}
+              <tr>
+                <td><strong>{{ r.number }}</strong></td>
+                <td>{{ r.customer_name }}</td>
+                <td>{{ r.date }} {{ r.time }}</td>
+                <td>{{ r.worker_name or "-" }}</td>
+                <td>{{ "{:,}원".format(r.amount) if r.amount else "미확정" }}</td>
+                <td>
+                  <span class="badge {% if r.status == 'PENDING' %}badge-pending{% elif r.status == 'CONFIRMED' %}badge-confirmed{% elif r.status == 'COMPLETED' %}badge-completed{% else %}badge-cancelled{% endif %}">
+                    {{ r.status_label }}
+                  </span>
+                </td>
+                <td>
+                  {% if r.status == 'PENDING' %}
+                    <button type="button" class="btn btn-primary btn-sm" onclick="showToast('최종 금액 및 작업자 지정 후 확정·알림 발송 모달이 열립니다.')">예약 확정</button>
+                  {% else %}
+                    <button type="button" class="btn btn-outline btn-sm" onclick="showToast('예약 상세·사진·안내사항 관리 화면이 열립니다.')">상세</button>
+                  {% endif %}
+                </td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- 3. 작업자 관리 -->
+    <section id="tab-workers" class="admin-tab-panel">
+      <h1 class="page-title">작업자 계정 관리</h1>
+      <div class="panel-card">
+        <div class="panel-title">
+          <span>등록된 작업자 ({{ workers|length }}명)</span>
+          <button type="button" class="btn btn-primary btn-sm" onclick="showToast('신규 작업자 계정 등록 폼이 열립니다.')">+ 작업자 등록</button>
+        </div>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>이름</th>
+                <th>로그인 ID</th>
+                <th>상태</th>
+                <th>오늘 배정</th>
+                <th>관리</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for w in workers %}
+              <tr>
+                <td><strong>{{ w.name }}</strong></td>
+                <td>{{ w.login_id }}</td>
+                <td>
+                  <span class="badge {% if w.is_active %}badge-completed{% else %}badge-cancelled{% endif %}">
+                    {{ "활성" if w.is_active else "비활성" }}
+                  </span>
+                </td>
+                <td>{{ w.today_count }}건</td>
+                <td>
+                  <button type="button" class="btn btn-outline btn-sm" onclick="showToast('활성화 토글 / 수정 / 삭제(과거 이력 보존) 처리')">관리</button>
+                </td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- 4. 일정 관리 -->
+    <section id="tab-schedule" class="admin-tab-panel">
+      <h1 class="page-title">영업 일정 및 시간 관리</h1>
+      <div class="panel-card">
+        <div class="panel-title">날짜별 영업시간 및 시간 간격 설정</div>
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px;">
+          <div class="form-group">
+            <label class="form-label">대상 날짜</label>
+            <input type="date" class="form-input" value="2026-12-02" />
+          </div>
+          <div class="form-group">
+            <label class="form-label">영업 시작</label>
+            <input type="time" class="form-input" value="09:00" />
+          </div>
+          <div class="form-group">
+            <label class="form-label">영업 종료</label>
+            <input type="time" class="form-input" value="20:00" />
+          </div>
+          <div class="form-group">
+            <label class="form-label">예약 간격</label>
+            <select class="form-select">
+              <option>30분</option>
+              <option>1시간</option>
+              <option selected>2시간</option>
+            </select>
+          </div>
+        </div>
+        <div style="margin-top:16px;">
+          <button type="button" class="btn btn-primary btn-sm" onclick="showToast('기존 예약과 충돌 여부를 검증한 뒤 일정을 저장합니다.')">일정 저장</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- 5. 결제·지출 관리 -->
+    <section id="tab-payments" class="admin-tab-panel">
+      <h1 class="page-title">결제 · 매출 및 지출 관리</h1>
+      <div class="panel-card">
+        <div class="panel-title">결제 상태 관리 (미결제 / 결제 완료 / 환불 대기 / 환불 완료)</div>
+        {% for r in reservations %}
+        <div class="list-row">
+          <div>
+            <strong>{{ r.number }}</strong> · {{ r.customer_name }}
+            <span style="color:var(--text-secondary);font-size:13px;">({{ "{:,}원".format(r.amount) if r.amount else "금액 미정" }})</span>
+          </div>
+          <span class="badge {% if r.payment_status == 'PAID' %}badge-completed{% elif r.payment_status == 'REFUND_PENDING' %}badge-refund{% else %}badge-pending{% endif %}">
+            {{ r.payment_label }}
+          </span>
+        </div>
+        {% endfor %}
+      </div>
+    </section>
+
+    <!-- 6. 통계 조회 -->
+    <section id="tab-stats" class="admin-tab-panel">
+      <h1 class="page-title">기간별 통계 조회</h1>
+      <div class="panel-card">
+        <div class="panel-title">2026년 12월 요약</div>
+        <p style="font-size:14px;color:var(--text-secondary);">결제 완료일 기준 매출 합산 / 환불 완료일 기준 차감 / 운영 지출 대비 순수익 차트가 여기에 표시됩니다.</p>
+      </div>
+    </section>
+
+    <!-- 7. 리뷰 관리 -->
+    <section id="tab-reviews" class="admin-tab-panel">
+      <h1 class="page-title">리뷰 관리</h1>
+      {% for r in reviews %}
+      <div class="panel-card">
+        <div class="review-top">
+          <span class="review-author">{{ r.customer_name }} · {{ r.date }}</span>
+          <span class="review-stars">{{ "★" * r.rating }}{{ "☆" * (5 - r.rating) }}</span>
+        </div>
+        <p class="review-content" style="margin-bottom:12px;">{{ r.content }}</p>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <button type="button" class="btn btn-primary btn-sm" onclick="showToast('관리자 공식 답변 등록/수정')">답변 관리</button>
+          <button type="button" class="btn btn-outline btn-sm" onclick="showToast('규정 위반 시 사유 입력 후 비공개(이력 영구 보존)')">비공개 처리</button>
+          <button type="button" class="btn btn-danger-soft btn-sm" onclick="showToast('삭제 사유 및 일시 기록 후 삭제')">삭제</button>
+        </div>
+      </div>
+      {% endfor %}
+    </section>
+
+    <!-- 8. 알림·시연 설정 -->
+    <section id="tab-demo" class="admin-tab-panel">
+      <h1 class="page-title">알림 발송 이력 & 시연 모드 설정</h1>
+      <div class="panel-card">
+        <div class="panel-title">모의 외부 API 시나리오 선택</div>
+        <div class="form-group">
+          <label class="form-label">카카오톡 알림톡 발송 시뮬레이션</label>
+          <select class="form-select">
+            <option>정상 발송 (알림톡 성공)</option>
+            <option>알림톡 실패 → SMS 자동 대체 발송 재현</option>
+            <option>알림톡 + SMS 모두 실패 재현</option>
+          </select>
+        </div>
+      </div>
+    </section>
+  </main>
+</div>
+{% endblock %}

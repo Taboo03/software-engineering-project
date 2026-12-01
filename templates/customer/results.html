@@ -1,0 +1,64 @@
+{% extends "base.html" %}
+{% block title %}청소 완료 결과 & 리뷰 - 화장실청소하는청년{% endblock %}
+
+{% block body %}
+<div class="customer-shell">
+  <header class="customer-header">
+    <a href="{{ url_for('customer_home') }}" class="brand">
+      <span class="brand-icon">←</span>
+      <span>청소 완료 결과</span>
+    </a>
+  </header>
+
+  <main class="customer-main">
+    {% for r in reservations %}
+    <section class="panel-card" style="margin-bottom:0;">
+      <div class="job-top">
+        <span style="font-weight:800;font-size:16px;">{{ r.number }}</span>
+        <span class="badge badge-completed">작업 완료</span>
+      </div>
+      <p style="font-size:14px;color:var(--text-secondary);margin-bottom:14px;">
+        {{ r.date }} {{ r.time }} · {{ r.address }} · 담당: {{ r.worker_name }}
+      </p>
+
+      <div class="quick-grid" style="margin-bottom:16px;">
+        <div style="background:#f8fafc;border:1px solid var(--border);border-radius:12px;padding:28px 12px;text-align:center;">
+          <div style="font-size:12px;font-weight:700;color:var(--text-secondary);margin-bottom:6px;">BEFORE</div>
+          <div style="font-size:13px;color:var(--text-muted);">작업 전 사진 영역</div>
+        </div>
+        <div style="background:#eef4ff;border:1px solid #bfdbfe;border-radius:12px;padding:28px 12px;text-align:center;">
+          <div style="font-size:12px;font-weight:700;color:var(--primary);margin-bottom:6px;">AFTER</div>
+          <div style="font-size:13px;color:var(--primary);">작업 후 사진 영역</div>
+        </div>
+      </div>
+
+      <div class="admin-reply" style="margin-top:0;">
+        <strong>관리자 안내사항</strong>
+        실리콘 부위 곰팡이 제거 약품 처리 완료했습니다. 환기를 2시간 이상 유지해주시면 더욱 좋습니다.
+      </div>
+    </section>
+
+    <section id="review-section" class="form-card">
+      <h2 class="section-title">이 예약에 대한 리뷰 작성</h2>
+      <div class="form-group">
+        <label class="form-label">별점</label>
+        <select class="form-select">
+          <option value="5">★★★★★ (5점 - 매우 만족)</option>
+          <option value="4">★★★★☆ (4점 - 만족)</option>
+          <option value="3">★★★☆☆ (3점 - 보통)</option>
+          <option value="2">★★☆☆☆ (2점 - 아쉬움)</option>
+          <option value="1">★☆☆☆☆ (1점 - 불만족)</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label class="form-label">리뷰 내용</label>
+        <textarea class="form-textarea" rows="3" placeholder="청소 서비스 이용 후기를 남겨주세요. 메인화면에 즉시 반영됩니다."></textarea>
+      </div>
+      <button type="button" class="btn btn-primary btn-full" onclick="showToast('리뷰 등록·수정·삭제 기능이 3단계에서 DB와 연결됩니다.')">
+        리뷰 저장하기
+      </button>
+    </section>
+    {% endfor %}
+  </main>
+</div>
+{% endblock %}

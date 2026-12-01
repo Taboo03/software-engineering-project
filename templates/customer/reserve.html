@@ -1,0 +1,95 @@
+{% extends "base.html" %}
+{% block title %}청소 예약하기 - 화장실청소하는청년{% endblock %}
+
+{% block body %}
+<div class="customer-shell">
+  <header class="customer-header">
+    <a href="{{ url_for('customer_home') }}" class="brand">
+      <span class="brand-icon">←</span>
+      <span>청소 예약 신청</span>
+    </a>
+    <span class="badge badge-confirmed">비회원 간편 예약</span>
+  </header>
+
+  <main class="customer-main">
+    <!-- 1단계: 휴대전화 본인인증 -->
+    <section class="form-card">
+      <h2 class="section-title">1. 휴대전화 본인인증</h2>
+      <div class="form-group">
+        <label class="form-label">휴대전화 번호</label>
+        <div class="inline-row">
+          <input type="tel" class="form-input" placeholder="010-0000-0000" value="010-1234-5678" />
+          <button type="button" class="btn btn-outline" style="white-space:nowrap;" onclick="showToast('[시연 모드] 인증번호 482910 이 발송되었습니다.')">인증번호 요청</button>
+        </div>
+      </div>
+      <div class="form-group">
+        <label class="form-label">인증번호 입력 (유효시간 3분 · 인증 후 30분 유지)</label>
+        <div class="inline-row">
+          <input type="text" class="form-input" placeholder="6자리 숫자 입력" />
+          <button type="button" class="btn btn-primary" style="white-space:nowrap;" onclick="showToast('본인인증이 완료되었습니다. (세션 30분 유지)')">인증 확인</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- 2단계: 희망 날짜 및 시간 선택 -->
+    <section class="form-card">
+      <h2 class="section-title">2. 희망 날짜 및 시간</h2>
+      <div class="form-group">
+        <label class="form-label">청소 희망 날짜</label>
+        <input type="date" class="form-input" value="2026-12-02" />
+      </div>
+      <div class="form-group">
+        <label class="form-label">예약 가능 시간대 (잔여 수용 건수 1건 이상만 선택 가능)</label>
+        <input type="hidden" id="selected-time" value="14:00" />
+        <div class="slot-grid">
+          <button type="button" class="slot-btn" data-time="09:00">09:00 (잔여 2)</button>
+          <button type="button" class="slot-btn" data-time="11:00" disabled>11:00 (마감)</button>
+          <button type="button" class="slot-btn selected" data-time="14:00">14:00 (잔여 1)</button>
+          <button type="button" class="slot-btn" data-time="16:00">16:00 (잔여 2)</button>
+          <button type="button" class="slot-btn" data-time="18:00">18:00 (잔여 1)</button>
+          <button type="button" class="slot-btn" data-time="20:00" disabled>20:00 (차단)</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- 3단계: 현장 정보 및 작업 전 사진 -->
+    <section class="form-card">
+      <h2 class="section-title">3. 현장 정보 및 사전 사진</h2>
+      <div class="form-group">
+        <label class="form-label">이름 (닉네임)</label>
+        <input type="text" class="form-input" placeholder="예: 홍길동" />
+      </div>
+      <div class="form-group">
+        <label class="form-label">청소할 주소</label>
+        <input type="text" class="form-input" placeholder="예: 전남 무안군 청계면 영산로 1666, 302호" />
+      </div>
+      <div class="form-group">
+        <label class="form-label">화장실 개수</label>
+        <select class="form-select">
+          <option value="1">1개 (기본 약 30,000원)</option>
+          <option value="2">2개 (기본 약 60,000원)</option>
+          <option value="3">3개 이상 (사전 사진 확인 후 확정)</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label class="form-label">현재 화장실 사진 (필수 · 1장 이상)</label>
+        <label class="upload-box">
+          <input type="file" accept="image/*" style="display:none;" data-preview="before-preview" />
+          <div style="font-size:24px;margin-bottom:6px;">📷</div>
+          <div style="font-weight:700;color:var(--text);">작업 전 사진 첨부하기</div>
+          <div style="font-size:12px;margin-top:2px;">오염 상태 확인 후 최종 금액을 안내해드립니다.</div>
+          <img id="before-preview" class="preview-img" alt="작업 전 사진 미리보기" />
+        </label>
+      </div>
+      <div class="form-group">
+        <label class="form-label">추가 요청사항 (선택)</label>
+        <textarea class="form-textarea" rows="3" placeholder="예: 샤워부스 물때와 배수구 위주로 꼼꼼히 부탁드립니다."></textarea>
+      </div>
+
+      <button type="button" class="btn btn-primary btn-full hero-cta" onclick="showToast('디자인 미리보기 단계입니다. 2단계에서 실제 DB 저장이 연결됩니다.')">
+        예약 신청 완료하기
+      </button>
+    </section>
+  </main>
+</div>
+{% endblock %}

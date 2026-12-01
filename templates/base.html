@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>{% block title %}화장실청소하는청년{% endblock %}</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}" />
+</head>
+<body>
+  <!-- 상단 시연 모드 표시 및 역할 전환 바 -->
+  <div class="demo-switcher">
+    <span class="demo-badge">시연 모드 (디자인 미리보기)</span>
+    <nav class="role-links" aria-label="사이트 전환">
+      <a href="{{ url_for('customer_home') }}" class="role-link {% if request.path in ['/', '/reserve', '/reservations', '/results'] %}active{% endif %}">고객용</a>
+      <a href="{{ url_for('admin_dashboard') }}" class="role-link {% if request.path.startswith('/admin') %}active{% endif %}">관리자용</a>
+      <a href="{{ url_for('worker_home') }}" class="role-link {% if request.path.startswith('/worker') %}active{% endif %}">작업자용</a>
+    </nav>
+  </div>
+
+  {% block body %}{% endblock %}
+
+  <script src="{{ url_for('static', filename='js/app.js') }}"></script>
+</body>
+</html>

@@ -1,0 +1,13 @@
+.venv/
+venv/
+__pycache__/
+*.pyc
+*.pyo
+*.db
+*.sqlite3
+instance/
+static/uploads/*
+!static/uploads/.gitkeep
+.pytest_cache/
+.DS_Store
+site/

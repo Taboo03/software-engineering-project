@@ -1,0 +1,119 @@
+{% extends "base.html" %}
+{% block title %}화장실청소하는청년 - 깨끗한 공간, 편리한 예약{% endblock %}
+
+{% block body %}
+<div class="customer-shell">
+  <header class="customer-header">
+    <a href="{{ url_for('customer_home') }}" class="brand">
+      <span class="brand-icon">✦</span>
+      <span>화장실청소하는청년</span>
+    </a>
+    <nav class="customer-nav-links">
+      <a href="{{ url_for('customer_reserve') }}">예약</a>
+      <a href="{{ url_for('customer_reservations') }}">내역</a>
+      <a href="{{ url_for('customer_results') }}">결과</a>
+    </nav>
+  </header>
+
+  <main class="customer-main">
+    <!-- 히어로 배너 -->
+    <section class="hero-card">
+      <p class="hero-eyebrow">CLEANING SERVICE</p>
+      <h1 class="hero-title">깨끗한 공간, 편리한 예약</h1>
+      <p class="hero-desc">회원가입 없이 휴대폰 인증만으로 원하는 날짜에 화장실 청소를 신청하세요. (기본 1회 30,000원~)</p>
+      <a href="{{ url_for('customer_reserve') }}" class="btn btn-primary btn-full hero-cta">
+        청소 예약하기
+      </a>
+    </section>
+
+    <!-- 2x2 빅 아이콘 메뉴 -->
+    <section class="quick-grid" aria-label="주요 메뉴">
+      <a href="{{ url_for('customer_reservations') }}" class="quick-card">
+        <span class="quick-icon">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+        </span>
+        <span class="quick-label">예약 내역</span>
+        <span class="quick-sub">조회 및 취소</span>
+      </a>
+
+      <a href="{{ url_for('customer_results') }}" class="quick-card">
+        <span class="quick-icon">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>
+        </span>
+        <span class="quick-label">청소 결과</span>
+        <span class="quick-sub">전·후 사진 확인</span>
+      </a>
+
+      <a href="{{ url_for('customer_results') }}#review-section" class="quick-card">
+        <span class="quick-icon">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
+        </span>
+        <span class="quick-label">리뷰 작성</span>
+        <span class="quick-sub">완료 건 후기 관리</span>
+      </a>
+
+      <a href="https://open.kakao.com/" target="_blank" rel="noopener" class="quick-card" onclick="showToast('외부 상담 채널(오픈채팅)로 이동합니다.');">
+        <span class="quick-icon">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg>
+        </span>
+        <span class="quick-label">상담 문의</span>
+        <span class="quick-sub">카카오 오픈채팅</span>
+      </a>
+    </section>
+
+    <!-- 이용 과정 안내 -->
+    <section class="section-block">
+      <div class="section-header">
+        <h2 class="section-title">이용 과정</h2>
+      </div>
+      <div class="steps-row">
+        <div class="step-item">
+          <div class="step-num">1</div>
+          <div class="step-name">간편 예약</div>
+          <div class="step-sub">사진 첨부 신청</div>
+        </div>
+        <div class="step-item">
+          <div class="step-num">2</div>
+          <div class="step-name">일정 확정</div>
+          <div class="step-sub">금액·작업자 안내</div>
+        </div>
+        <div class="step-item">
+          <div class="step-num">3</div>
+          <div class="step-name">현장 청소</div>
+          <div class="step-sub">전문가 방문 작업</div>
+        </div>
+        <div class="step-item">
+          <div class="step-num">4</div>
+          <div class="step-name">결과 확인</div>
+          <div class="step-sub">전후 사진·리뷰</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 고객 리뷰 및 관리자 답변 -->
+    <section class="section-block">
+      <div class="section-header">
+        <h2 class="section-title">고객 리뷰</h2>
+        <span style="font-size:13px;color:var(--text-secondary);">평균 ★ 4.7</span>
+      </div>
+      <div class="review-list">
+        {% for r in reviews %}
+        <article class="review-card">
+          <div class="review-top">
+            <span class="review-author">{{ r.customer_name }} · <span style="color:var(--text-muted);font-weight:500;">{{ r.date }}</span></span>
+            <span class="review-stars">{{ "★" * r.rating }}{{ "☆" * (5 - r.rating) }}</span>
+          </div>
+          <p class="review-content">{{ r.content }}</p>
+          {% if r.admin_reply %}
+          <div class="admin-reply">
+            <strong>화장실청소하는청년 공식 답변</strong>
+            {{ r.admin_reply }}
+          </div>
+          {% endif %}
+        </article>
+        {% endfor %}
+      </div>
+    </section>
+  </main>
+</div>
+{% endblock %}
