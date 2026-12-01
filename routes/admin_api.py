@@ -362,6 +362,121 @@ def admin_cancel_reservation(reservation_number):
 # ============================================================
 # UC-11: 영업 일정, 시간 간격, 수동 차단 및 작업자 통합 일정 조회
 # ============================================================
+@admin_api_bp.route("/schedule/month", methods=["GET"])
+@admin_required
+def get_admin_schedule_month():
+    """월간 캘린더용 날짜별 영업시간·휴무·차단·예약·작업자불가 요약 조회."""
+    today = date.today()
+    try:
+        year = int(request.args.get("year", today.year))
+        month = int(request.args.get("month", today.month))
+    except (TypeError, ValueError):
+        return jsonify({"ok": False, "error": "올바른 연/월을 입력해주세요."}), 400
+
+    prefix = f"{year:04d}-{month:02d}-"
+    db = get_db()
+
+    sched_rows = db.execute(
+        "SELECT * FROM operating_schedules WHERE target_date LIKE ? ORDER BY target_date",
+        (prefix + "%",),
+    ).fetchall()
+    days = {}
+    sched_id_to_date = {}
+    for s in sched_rows:
+        d = s["target_date"]
+        sched_id_to_date[s["schedule_id"]] = d
+        days[d] = {
+            "target_date": d,
+            "open_time": s["open_time"],
+            "close_time": s["close_time"],
+            "slot_interval_minutes": s["slot_interval_minutes"],
+            "is_closed_all_day": bool(s["is_closed_all_day"]),
+            "block_count": 0,
+            "reservation_count": 0,
+            "unavailable_count": 0,
+        }
+
+    # 수동 차단 건수
+    if sched_id_to_date:
+        placeholders = ",".join("?" for _ in sched_id_to_date)
+        blk_rows = db.execute(
+            f"SELECT schedule_id, COUNT(*) AS cnt FROM blocked_time_slots WHERE schedule_id IN ({placeholders}) GROUP BY schedule_id",
+            tuple(sched_id_to_date.keys()),
+        ).fetchall()
+        for b in blk_rows:
+            d = sched_id_to_date.get(b["schedule_id"])
+            if d in days:
+                days[d]["block_count"] = b["cnt"]
+
+    # 대기/확정 예약 건수
+    res_rows = db.execute(
+        """
+        SELECT reserved_date, COUNT(*) AS cnt
+        FROM reservations
+        WHERE reserved_date LIKE ? AND status IN ('PENDING', 'CONFIRMED')
+        GROUP BY reserved_date
+        """,
+        (prefix + "%",),
+    ).fetchall()
+    for r in res_rows:
+        d = r["reserved_date"]
+        if d not in days:
+            days[d] = {
+                "target_date": d,
+                "open_time": None,
+                "close_time": None,
+                "slot_interval_minutes": None,
+                "is_closed_all_day": False,
+                "block_count": 0,
+                "reservation_count": 0,
+                "unavailable_count": 0,
+            }
+        days[d]["reservation_count"] = r["cnt"]
+
+    # 작업자 불가 일정 건수
+    unav_rows = db.execute(
+        """
+        SELECT target_date, COUNT(*) AS cnt
+        FROM worker_unavailable_schedules
+        WHERE target_date LIKE ?
+        GROUP BY target_date
+        """,
+        (prefix + "%",),
+    ).fetchall()
+    for u in unav_rows:
+        d = u["target_date"]
+        if d in days:
+            days[d]["unavailable_count"] = u["cnt"]
+
+    return jsonify({"ok": True, "year": year, "month": month, "days": days})
+
+
+@admin_api_bp.route("/schedule/<target_date>", methods=["DELETE"])
+@admin_required
+def delete_admin_schedule(target_date):
+    """특정 날짜 영업 일정 삭제 (대기/확정 예약이 없을 때만 허용)."""
+    db = get_db()
+    conflicts = db.execute(
+        "SELECT reservation_number, reserved_time FROM reservations WHERE reserved_date = ? AND status IN ('PENDING', 'CONFIRMED')",
+        (target_date,),
+    ).fetchall()
+    if conflicts:
+        return (
+            jsonify(
+                {
+                    "ok": False,
+                    "code": "SCHEDULE_CONFLICT",
+                    "error": "해당 날짜에 대기 또는 확정 예약이 있어 영업 일정을 삭제할 수 없습니다.",
+                    "conflicts": [dict(c) for c in conflicts],
+                }
+            ),
+            409,
+        )
+    db.execute("DELETE FROM operating_schedules WHERE target_date = ?", (target_date,))
+    db.commit()
+    return jsonify({"ok": True, "message": f"{target_date} 영업 일정이 삭제되었습니다."})
+
+
 @admin_api_bp.route("/schedule", methods=["GET"])
 @admin_required
 def get_admin_schedule():

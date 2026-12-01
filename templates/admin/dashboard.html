@@ -204,12 +204,44 @@
     <!-- 4. 일정 관리 (UC-11) -->
     <section id="tab-schedule" class="admin-tab-panel">
       <h1 class="page-title">영업 일정 및 시간 관리</h1>
+
+      <!-- 월간 캘린더 -->
       <div class="panel-card">
-        <div class="panel-title">날짜별 영업시간 및 시간 간격 설정</div>
+        <div class="cal-header">
+          <div style="display:flex;align-items:center;gap:8px;">
+            <button type="button" class="btn btn-outline btn-sm" onclick="moveCalendarMonth(-1)">◀ 이전 달</button>
+            <span id="cal-month-title" class="cal-month-title">2026년 12월</span>
+            <button type="button" class="btn btn-outline btn-sm" onclick="moveCalendarMonth(1)">다음 달 ▶</button>
+          </div>
+          <div style="display:flex;align-items:center;gap:8px;">
+            <span class="cal-chip cal-chip-res">예약</span>
+            <span class="cal-chip cal-chip-blk">차단</span>
+            <span class="cal-chip cal-chip-closed">휴무</span>
+            <button type="button" class="btn btn-outline btn-sm" onclick="jumpToTodayCalendar()">오늘</button>
+          </div>
+        </div>
+        <div class="cal-weekdays">
+          <div class="cal-weekday sun">일</div>
+          <div class="cal-weekday">월</div>
+          <div class="cal-weekday">화</div>
+          <div class="cal-weekday">수</div>
+          <div class="cal-weekday">목</div>
+          <div class="cal-weekday">금</div>
+          <div class="cal-weekday sat">토</div>
+        </div>
+        <div id="schedule-calendar-grid" class="cal-grid"></div>
+      </div>
+
+      <!-- 선택 날짜 영업시간 설정 -->
+      <div class="panel-card">
+        <div class="panel-title">
+          <span>선택 날짜 영업시간 설정 <span id="selected-date-badge" class="badge badge-confirmed" style="margin-left:6px;">{{ today }}</span></span>
+          <button type="button" class="btn btn-danger-soft btn-sm" onclick="deleteAdminSchedule()">일정 삭제(초기화)</button>
+        </div>
         <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;">
           <div class="form-group">
             <label class="form-label">대상 날짜</label>
-            <input id="sched-date" type="date" class="form-input" value="{{ today }}" onchange="loadAdminSchedule()" />
+            <input id="sched-date" type="date" class="form-input" value="{{ today }}" onchange="selectCalendarDate(this.value)" />
           </div>
           <div class="form-group">
             <label class="form-label">영업 시작</label>

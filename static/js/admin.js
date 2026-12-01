@@ -128,10 +128,118 @@ async function deleteWorker(workerId, name) {
   setTimeout(() => location.reload(), 600);
 }
 
-// 3. 영업 일정 및 차단 시간 관리
+// 3. 영업 일정 월간 캘린더 및 차단 시간 관리
+let calYear = null;
+let calMonth = null;
+
+function _todayStr() {
+  const now = new Date();
+  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+}
+
+async function renderScheduleCalendar() {
+  const grid = document.getElementById('schedule-calendar-grid');
+  const titleEl = document.getElementById('cal-month-title');
+  const dateInput = document.getElementById('sched-date');
+  if (!grid || !dateInput) return;
+
+  const selectedDate = dateInput.value || _todayStr();
+  if (!calYear || !calMonth) {
+    const [y, m] = selectedDate.split('-').map(Number);
+    calYear = y;
+    calMonth = m;
+  }
+
+  titleEl.textContent = `${calYear}년 ${calMonth}월`;
+  const { data } = await apiJson(`/api/admin/schedule/month?year=${calYear}&month=${calMonth}`);
+  if (!data.ok) return;
+
+  const daysMap = data.days || {};
+  const firstDay = new Date(calYear, calMonth - 1, 1).getDay();
+  const daysInMonth = new Date(calYear, calMonth, 0).getDate();
+  const todayIso = _todayStr();
+
+  grid.innerHTML = '';
+  for (let i = 0; i < firstDay; i++) {
+    const empty = document.createElement('div');
+    empty.className = 'cal-cell empty';
+    grid.appendChild(empty);
+  }
+
+  for (let d = 1; d <= daysInMonth; d++) {
+    const iso = `${calYear}-${String(calMonth).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+    const info = daysMap[iso];
+    const cell = document.createElement('button');
+    cell.type = 'button';
+    cell.className = 'cal-cell';
+    if (iso === selectedDate) cell.classList.add('selected');
+    if (info && info.is_closed_all_day) cell.classList.add('closed');
+
+    let hoursHtml = '';
+    const chips = [];
+    if (!info || !info.open_time) {
+      chips.push('<span class="cal-chip cal-chip-none">미설정</span>');
+    } else if (info.is_closed_all_day) {
+      chips.push('<span class="cal-chip cal-chip-closed">휴무</span>');
+    } else {
+      hoursHtml = `<div class="cal-hours">${info.open_time}~${info.close_time}</div>`;
+    }
+
+    if (info && info.reservation_count > 0) {
+      chips.push(`<span class="cal-chip cal-chip-res">예약 ${info.reservation_count}</span>`);
+    }
+    if (info && info.block_count > 0) {
+      chips.push(`<span class="cal-chip cal-chip-blk">차단 ${info.block_count}</span>`);
+    }
+
+    cell.innerHTML =
+      `<div class="cal-day-num"><span>${d}</span>${iso === todayIso ? '<span class="cal-today-dot">오늘</span>' : ''}</div>` +
+      hoursHtml +
+      `<div class="cal-chips">${chips.join('')}</div>`;
+
+    cell.addEventListener('click', () => selectCalendarDate(iso));
+    grid.appendChild(cell);
+  }
+}
+
+function moveCalendarMonth(delta) {
+  calMonth += delta;
+  if (calMonth < 1) {
+    calMonth = 12;
+    calYear -= 1;
+  } else if (calMonth > 12) {
+    calMonth = 1;
+    calYear += 1;
+  }
+  renderScheduleCalendar();
+}
+
+function jumpToTodayCalendar() {
+  const todayIso = _todayStr();
+  const [y, m] = todayIso.split('-').map(Number);
+  calYear = y;
+  calMonth = m;
+  selectCalendarDate(todayIso);
+}
+
+function selectCalendarDate(isoDate) {
+  const dateInput = document.getElementById('sched-date');
+  const badge = document.getElementById('selected-date-badge');
+  if (dateInput) dateInput.value = isoDate;
+  if (badge) badge.textContent = isoDate;
+  const [y, m] = isoDate.split('-').map(Number);
+  calYear = y;
+  calMonth = m;
+  renderScheduleCalendar();
+  loadAdminSchedule();
+}
+
 async function loadAdminSchedule() {
   const dateEl = document.getElementById('sched-date');
   if (!dateEl) return;
+  const badge = document.getElementById('selected-date-badge');
+  if (badge) badge.textContent = dateEl.value;
+
   const { data } = await apiJson(`/api/admin/schedule?date=${encodeURIComponent(dateEl.value)}`);
   if (!data.ok) return;
 
@@ -140,6 +248,11 @@ async function loadAdminSchedule() {
     document.getElementById('sched-close').value = data.schedule.close_time;
     document.getElementById('sched-interval').value = data.schedule.slot_interval_minutes;
     document.getElementById('sched-closed').checked = !!data.schedule.is_closed_all_day;
+  } else {
+    document.getElementById('sched-open').value = '09:00';
+    document.getElementById('sched-close').value = '20:00';
+    document.getElementById('sched-interval').value = '120';
+    document.getElementById('sched-closed').checked = false;
   }
 
   const blockBox = document.getElementById('block-list');
@@ -180,6 +293,17 @@ async function saveAdminSchedule() {
   const { data } = await apiJson('/api/admin/schedule', 'POST', payload);
   if (!data.ok) return showToast(data.error);
   showToast(data.message);
+  renderScheduleCalendar();
+  loadAdminSchedule();
+}
+
+async function deleteAdminSchedule() {
+  const targetDate = document.getElementById('sched-date').value;
+  if (!confirm(`${targetDate} 영업 일정을 삭제(미설정 상태로 초기화)할까요?`)) return;
+  const { data } = await apiJson(`/api/admin/schedule/${encodeURIComponent(targetDate)}`, 'DELETE');
+  if (!data.ok) return showToast(data.error);
+  showToast(data.message);
+  renderScheduleCalendar();
   loadAdminSchedule();
 }
 
@@ -193,6 +317,7 @@ async function addBlockedSlot() {
   const { data } = await apiJson('/api/admin/schedule/block', 'POST', payload);
   if (!data.ok) return showToast(data.error);
   showToast(data.message);
+  renderScheduleCalendar();
   loadAdminSchedule();
 }
 
@@ -200,6 +325,7 @@ async function deleteBlockedSlot(blockId) {
   const { data } = await apiJson(`/api/admin/schedule/block/${blockId}`, 'DELETE');
   if (!data.ok) return showToast(data.error);
   showToast(data.message);
+  renderScheduleCalendar();
   loadAdminSchedule();
 }
 
@@ -293,6 +419,7 @@ async function changeNotificationMode(mode) {
 }
 
 document.addEventListener('DOMContentLoaded', () => {
+  renderScheduleCalendar();
   loadAdminSchedule();
   loadStatistics();
 });

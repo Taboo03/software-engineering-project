@@ -909,3 +909,133 @@ a {
   opacity: 1;
   transform: translateX(-50%) translateY(0);
 }
+
+/* ==============================
+   관리자 월간 일정 캘린더
+   ============================== */
+.cal-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 14px;
+  flex-wrap: wrap;
+}
+
+.cal-month-title {
+  font-size: 18px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+
+.cal-weekdays,
+.cal-grid {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 6px;
+}
+
+.cal-weekdays {
+  margin-bottom: 6px;
+}
+
+.cal-weekday {
+  text-align: center;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--text-secondary);
+  padding: 4px 0;
+}
+
+.cal-weekday.sun { color: var(--red-text); }
+.cal-weekday.sat { color: var(--primary); }
+
+.cal-cell {
+  min-height: 82px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 8px;
+  background: var(--surface);
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  transition: border-color 0.15s, background 0.15s, transform 0.1s;
+  text-align: left;
+  font-family: inherit;
+}
+
+.cal-cell:hover {
+  border-color: #93c5fd;
+  background: #f8fbff;
+}
+
+.cal-cell.empty {
+  background: transparent;
+  border-color: transparent;
+  cursor: default;
+}
+
+.cal-cell.selected {
+  border: 2px solid var(--primary);
+  background: #eff6ff;
+}
+
+.cal-cell.closed {
+  background: #fef2f2;
+  border-color: #fecaca;
+}
+
+.cal-day-num {
+  font-size: 13px;
+  font-weight: 800;
+  color: var(--text);
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.cal-today-dot {
+  font-size: 10px;
+  font-weight: 700;
+  color: var(--primary);
+  background: var(--primary-soft);
+  padding: 1px 6px;
+  border-radius: 999px;
+}
+
+.cal-hours {
+  font-size: 11px;
+  color: var(--text-secondary);
+  font-weight: 600;
+}
+
+.cal-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px;
+  margin-top: auto;
+}
+
+.cal-chip {
+  font-size: 10px;
+  font-weight: 700;
+  padding: 2px 5px;
+  border-radius: 6px;
+  white-space: nowrap;
+}
+
+.cal-chip-res { background: var(--blue-bg); color: var(--blue-text); }
+.cal-chip-blk { background: var(--amber-bg); color: var(--amber-text); }
+.cal-chip-closed { background: var(--red-bg); color: var(--red-text); }
+.cal-chip-none { background: var(--slate-bg); color: var(--slate-text); }
+
+@media (max-width: 640px) {
+  .cal-cell {
+    min-height: 64px;
+    padding: 5px;
+  }
+  .cal-hours {
+    display: none;
+  }
+}

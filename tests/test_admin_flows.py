@@ -124,6 +124,19 @@ def test_uc11_schedule_conflict_blocks_closing_booked_date(admin_env):
     assert resp.status_code == 409
     assert resp.get_json()["code"] == "SCHEDULE_CONFLICT"
 
+    # 월간 캘린더 요약 조회 정상 응답
+    today = date.today()
+    month_resp = c.get(f"/api/admin/schedule/month?year={today.year}&month={today.month}")
+    assert month_resp.status_code == 200
+    days = month_resp.get_json()["days"]
+    assert today_str in days
+    assert days[today_str]["reservation_count"] >= 1
+
+    # 예약이 있는 오늘 날짜 일정 삭제 차단(409), 예약 없는 미래 날짜 삭제 성공(200)
+    assert c.delete(f"/api/admin/schedule/{today_str}").status_code == 409
+    empty_day = (today + timedelta(days=6)).isoformat()
+    assert c.delete(f"/api/admin/schedule/{empty_day}").status_code == 200
+
 
 def test_uc12_worker_delete_blocks_upcoming_and_preserves_past_name(admin_env):
     c, db_file, _ = admin_env
