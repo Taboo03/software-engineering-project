@@ -6,11 +6,11 @@
   <header class="worker-header">
     <div>
       <h1 class="worker-title">작업자 전용 페이지</h1>
-      <p style="font-size:13px;color:var(--text-secondary);">홍길동 작업자님 · 로그인됨</p>
+      <p style="font-size:13px;color:var(--text-secondary);">{{ worker_name }} 작업자님 · 로그인됨</p>
     </div>
     <div style="display:flex;align-items:center;gap:8px;">
-      <span class="badge badge-confirmed">활성 계정</span>
       <a href="{{ url_for('customer_home') }}" class="btn btn-outline btn-sm">메인</a>
+      <a href="{{ url_for('worker_logout') }}" class="btn btn-danger-soft btn-sm">로그아웃</a>
     </div>
   </header>
 
@@ -19,40 +19,59 @@
     <button type="button" class="pill-tab" data-tab="worker-unavailable">작업 불가 일정</button>
   </div>
 
-  <!-- 탭 1: 배정된 청소 일정 -->
+  <!-- 탭 1: 배정된 청소 일정 (UC-18, UC-19) -->
   <section id="worker-jobs" class="worker-tab-panel" style="display:block;">
-    <p class="worker-sub">오늘 배정된 청소 일정</p>
+    <p class="worker-sub">본인에게 배정된 청소 일정 ({{ assigned|length }}건)</p>
+    {% if not assigned %}
+    <div class="panel-card" style="text-align:center;color:var(--text-secondary);padding:32px 16px;">
+      배정된 작업이 없습니다.
+    </div>
+    {% endif %}
     {% for r in assigned %}
-    <article class="job-card">
+    <article class="job-card" data-job-card="{{ r.reservation_number }}">
       <div class="job-top">
-        <span class="job-time">{{ r.time }} 청소 작업</span>
+        <span class="job-time">{{ r.reserved_date }} {{ r.reserved_time }}</span>
         <span class="badge {% if r.status == 'CONFIRMED' %}badge-confirmed{% else %}badge-completed{% endif %}">
           {{ r.status_label }}
         </span>
       </div>
-      <p class="job-meta">{{ r.address }} · 화장실 {{ r.bathrooms }}개</p>
-      <p style="font-size:13px;color:var(--text-secondary);background:#f8fafc;padding:10px 12px;border-radius:10px;">
-        <strong>요청사항:</strong> {{ r.request }}
+      <p class="job-meta">{{ r.address }} · 화장실 {{ r.bathroom_count }}개 ({{ r.reservation_number }})</p>
+      <p style="font-size:13px;color:var(--text-secondary);background:#f8fafc;padding:10px 12px;border-radius:10px;margin-bottom:12px;">
+        <strong>요청사항:</strong> {{ r.customer_request or "없음" }}
       </p>
+
+      {% if r.before_photos %}
+      <div style="margin-bottom:12px;">
+        <div style="font-size:12px;font-weight:700;color:var(--text-secondary);margin-bottom:6px;">고객 첨부 작업 전 사진</div>
+        <img src="{{ r.before_photos[0] }}" alt="작업 전 사진" style="width:100%;max-height:200px;object-fit:cover;border-radius:10px;border:1px solid var(--border);" />
+      </div>
+      {% endif %}
 
       <hr class="job-divider" />
 
       {% if r.status == 'CONFIRMED' %}
-      <label class="upload-box" style="display:block;margin-bottom:14px;">
-        <input type="file" accept="image/*" style="display:none;" data-preview="after-preview-{{ loop.index }}" />
-        <div style="font-size:22px;margin-bottom:4px;">📷</div>
-        <div style="font-weight:700;color:var(--text-secondary);">작업 후 사진 등록</div>
-        <img id="after-preview-{{ loop.index }}" class="preview-img" alt="작업 후 사진 미리보기" />
-      </label>
-      <div class="form-group" style="margin-bottom:14px;">
-        <input type="text" class="form-input" placeholder="현장 특이사항 입력 (선택)" />
-      </div>
-      <button type="button" class="btn btn-primary btn-full" onclick="showToast('작업 후 사진 첨부 여부를 검증한 뒤 완료 처리됩니다.')">
-        작업 완료 처리
-      </button>
+      <form data-complete-form="{{ r.reservation_number }}" enctype="multipart/form-data">
+        <label class="upload-box" style="display:block;margin-bottom:14px;">
+          <input type="file" name="after_photos" accept="image/*" multiple style="display:none;" data-preview="after-preview-{{ loop.index }}" />
+          <div style="font-size:22px;margin-bottom:4px;">📷</div>
+          <div style="font-weight:700;color:var(--text-secondary);">작업 후 사진 등록 (필수)</div>
+          <img id="after-preview-{{ loop.index }}" class="preview-img" alt="작업 후 사진 미리보기" />
+        </label>
+        <div class="form-group" style="margin-bottom:14px;">
+          <input type="text" name="work_note" class="form-input" placeholder="현장 특이사항 입력 (선택)" />
+        </div>
+        <button type="submit" class="btn btn-primary btn-full">작업 완료 처리</button>
+      </form>
       {% else %}
-      <div style="text-align:center;font-size:13px;font-weight:700;color:var(--green-text);padding:8px;">
-        ✓ 작업 완료 및 사진 등록 완료
+      <div style="margin-bottom:10px;">
+        <div style="font-size:12px;font-weight:700;color:var(--green-text);margin-bottom:6px;">✓ 작업 완료 · 등록된 작업 후 사진</div>
+        {% if r.after_photos %}
+        <img src="{{ r.after_photos[0] }}" alt="작업 후 사진" style="width:100%;max-height:200px;object-fit:cover;border-radius:10px;border:1px solid #bfdbfe;margin-bottom:10px;" />
+        {% endif %}
+        <form data-reupload-form="{{ r.reservation_number }}" enctype="multipart/form-data" style="display:flex;gap:8px;align-items:center;">
+          <input type="file" name="after_photos" accept="image/*" class="form-input" style="font-size:12px;padding:7px;" />
+          <button type="submit" class="btn btn-outline btn-sm" style="white-space:nowrap;">사진 보완</button>
+        </form>
       </div>
       {% endif %}
     </article>
@@ -65,34 +84,50 @@
       <h2 class="section-title">작업 불가 일정 등록</h2>
       <div class="form-group">
         <label class="form-label">불가 날짜</label>
-        <input type="date" class="form-input" value="2026-12-05" />
+        <input id="unavail-date" type="date" class="form-input" />
       </div>
       <div class="form-group">
         <label class="form-label">구분</label>
-        <select class="form-select">
-          <option>종일 불가 (연차/병가)</option>
-          <option>특정 시간대 불가 (외출 등)</option>
+        <select id="unavail-type" class="form-select" onchange="toggleUnavailTimeFields()">
+          <option value="all_day">종일 불가 (연차/병가)</option>
+          <option value="time_range">특정 시간대 불가 (외출 등)</option>
         </select>
+      </div>
+      <div id="unavail-time-row" class="inline-row" style="display:none;">
+        <div class="form-group" style="flex:1;">
+          <label class="form-label">시작 시간</label>
+          <input id="unavail-start" type="time" class="form-input" value="13:00" />
+        </div>
+        <div class="form-group" style="flex:1;">
+          <label class="form-label">종료 시간</label>
+          <input id="unavail-end" type="time" class="form-input" value="17:00" />
+        </div>
       </div>
       <div class="form-group">
         <label class="form-label">사유</label>
-        <input type="text" class="form-input" placeholder="예: 병원 진료" />
+        <input id="unavail-reason" type="text" class="form-input" placeholder="예: 병원 진료" />
       </div>
-      <button type="button" class="btn btn-primary btn-full" onclick="showToast('이미 확정 배정된 예약과 충돌하지 않으면 불가 일정이 등록됩니다.')">
+      <button type="button" class="btn btn-primary btn-full" onclick="createUnavailableSchedule()">
         불가 일정 등록
       </button>
     </div>
 
     <div class="panel-card">
-      <div class="panel-title">등록된 불가 일정</div>
+      <div class="panel-title">등록된 불가 일정 ({{ unavailable_list|length }}건)</div>
+      {% if not unavailable_list %}
+      <p style="font-size:13px;color:var(--text-secondary);">등록된 불가 일정이 없습니다.</p>
+      {% endif %}
+      {% for u in unavailable_list %}
       <div class="list-row">
         <div>
-          <strong>2026-12-08 (종일)</strong>
-          <div style="font-size:13px;color:var(--text-secondary);">개인 연차</div>
+          <strong>{{ u.target_date }} ({{ "종일" if u.is_all_day else u.start_time ~ "~" ~ u.end_time }})</strong>
+          <div style="font-size:13px;color:var(--text-secondary);">{{ u.reason or "사유 없음" }}</div>
         </div>
-        <button type="button" class="btn btn-danger-soft btn-sm" onclick="showToast('불가 일정 삭제 시 근무 가능 상태로 복구됩니다.')">삭제</button>
+        <button type="button" class="btn btn-danger-soft btn-sm" onclick="deleteUnavailableSchedule({{ u.unavailable_id }})">삭제</button>
       </div>
+      {% endfor %}
     </div>
   </section>
 </div>
+<script src="{{ url_for('static', filename='js/worker.js') }}"></script>
 {% endblock %}

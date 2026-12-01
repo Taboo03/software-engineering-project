@@ -1,0 +1,298 @@
+/* 관리자 대시보드 실기능 JS (UC-09 ~ UC-16, UC-21) */
+let currentResNo = null;
+
+async function apiJson(url, method = 'GET', body = null) {
+  const opts = { method, headers: {} };
+  if (body !== null) {
+    opts.headers['Content-Type'] = 'application/json';
+    opts.body = JSON.stringify(body);
+  }
+  const res = await fetch(url, opts);
+  const data = await res.json();
+  return { status: res.status, data };
+}
+
+// 1. 예약 상세 / 확정 / 수정 / 취소
+async function openReservationModal(resNo) {
+  currentResNo = resNo;
+  const { data } = await apiJson(`/api/admin/reservations/${encodeURIComponent(resNo)}`);
+  if (!data.ok) return showToast(data.error);
+
+  const r = data.reservation;
+  const panel = document.getElementById('res-detail-panel');
+  document.getElementById('rd-title').textContent = `예약 상세 · ${r.reservation_number} (${r.status})`;
+  document.getElementById('rd-meta').innerHTML =
+    `<strong>${r.customer_name}</strong> (${r.phone}) · ${r.address} · 화장실 ${r.bathroom_count}개<br>` +
+    `요청사항: ${r.customer_request || '없음'} / 작업 특이사항: ${r.work_note || '없음'}`;
+
+  const photoBox = document.getElementById('rd-photos');
+  const beforeHtml = r.before_photos.length
+    ? `<img src="${r.before_photos[0]}" style="width:100%;border-radius:10px;border:1px solid var(--border);" alt="작업 전" />`
+    : `<div style="padding:20px;background:#f8fafc;border-radius:10px;text-align:center;">작업 전 사진 없음</div>`;
+  const afterHtml = r.after_photos.length
+    ? `<img src="${r.after_photos[0]}" style="width:100%;border-radius:10px;border:1px solid #bfdbfe;" alt="작업 후" />`
+    : `<div style="padding:20px;background:#f8fafc;border-radius:10px;text-align:center;">작업 후 사진 없음</div>`;
+  photoBox.innerHTML = beforeHtml + afterHtml;
+
+  document.getElementById('rd-date').value = r.reserved_date;
+  document.getElementById('rd-time').value = r.reserved_time;
+  document.getElementById('rd-amount').value = r.amount || 30000;
+  document.getElementById('rd-notice').value = r.admin_notice || '';
+
+  const workerSel = document.getElementById('rd-worker');
+  workerSel.innerHTML = '<option value="">-- 배정 가능 작업자 선택 --</option>';
+  (data.available_workers || []).forEach((w) => {
+    const opt = document.createElement('option');
+    opt.value = w.worker_id;
+    opt.textContent = `${w.name} (${w.login_id})`;
+    if (r.assigned_worker_id === w.worker_id) opt.selected = true;
+    workerSel.appendChild(opt);
+  });
+
+  document.getElementById('rd-confirm-btn').style.display = r.status === 'PENDING' ? 'inline-flex' : 'none';
+  document.getElementById('rd-cancel-btn').style.display =
+    r.status === 'PENDING' || r.status === 'CONFIRMED' ? 'inline-flex' : 'none';
+
+  panel.style.display = 'block';
+  panel.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+}
+
+async function submitConfirmReservation() {
+  if (!currentResNo) return;
+  const final_amount = document.getElementById('rd-amount').value;
+  const worker_id = document.getElementById('rd-worker').value;
+  const admin_notice = document.getElementById('rd-notice').value;
+  const { data } = await apiJson(
+    `/api/admin/reservations/${encodeURIComponent(currentResNo)}/confirm`,
+    'POST',
+    { final_amount, worker_id, admin_notice }
+  );
+  if (!data.ok) return showToast(data.error);
+  showToast(data.message);
+  setTimeout(() => location.reload(), 700);
+}
+
+async function submitUpdateReservation() {
+  if (!currentResNo) return;
+  const payload = {
+    reserved_date: document.getElementById('rd-date').value,
+    reserved_time: document.getElementById('rd-time').value,
+    final_amount: document.getElementById('rd-amount').value,
+    worker_id: document.getElementById('rd-worker').value,
+    admin_notice: document.getElementById('rd-notice').value,
+  };
+  const { data } = await apiJson(
+    `/api/admin/reservations/${encodeURIComponent(currentResNo)}`,
+    'PUT',
+    payload
+  );
+  if (!data.ok) return showToast(data.error);
+  showToast(data.message);
+  setTimeout(() => location.reload(), 700);
+}
+
+async function submitAdminCancelReservation() {
+  if (!currentResNo || !confirm(`예약(${currentResNo})을 취소하고 고객에게 취소 알림을 발송할까요?`)) return;
+  const { data } = await apiJson(
+    `/api/admin/reservations/${encodeURIComponent(currentResNo)}/cancel`,
+    'POST'
+  );
+  if (!data.ok) return showToast(data.error);
+  showToast(data.message);
+  setTimeout(() => location.reload(), 700);
+}
+
+// 2. 작업자 관리
+async function submitCreateWorker() {
+  const name = document.getElementById('new-worker-name').value.trim();
+  const login_id = document.getElementById('new-worker-id').value.trim();
+  const password = document.getElementById('new-worker-pw').value;
+  const { data } = await apiJson('/api/admin/workers', 'POST', { name, login_id, password });
+  if (!data.ok) return showToast(data.error);
+  showToast(data.message);
+  setTimeout(() => location.reload(), 600);
+}
+
+async function toggleWorkerActive(workerId, nextActive) {
+  const { data } = await apiJson(`/api/admin/workers/${workerId}`, 'PUT', { is_active: nextActive });
+  if (!data.ok) return showToast(data.error);
+  showToast(data.message);
+  setTimeout(() => location.reload(), 600);
+}
+
+async function deleteWorker(workerId, name) {
+  if (!confirm(`작업자 '${name}' 계정을 삭제할까요? (기존 예약의 담당자 이름은 보존됩니다.)`)) return;
+  const { data } = await apiJson(`/api/admin/workers/${workerId}`, 'DELETE');
+  if (!data.ok) return showToast(data.error);
+  showToast(data.message);
+  setTimeout(() => location.reload(), 600);
+}
+
+// 3. 영업 일정 및 차단 시간 관리
+async function loadAdminSchedule() {
+  const dateEl = document.getElementById('sched-date');
+  if (!dateEl) return;
+  const { data } = await apiJson(`/api/admin/schedule?date=${encodeURIComponent(dateEl.value)}`);
+  if (!data.ok) return;
+
+  if (data.schedule) {
+    document.getElementById('sched-open').value = data.schedule.open_time;
+    document.getElementById('sched-close').value = data.schedule.close_time;
+    document.getElementById('sched-interval').value = data.schedule.slot_interval_minutes;
+    document.getElementById('sched-closed').checked = !!data.schedule.is_closed_all_day;
+  }
+
+  const blockBox = document.getElementById('block-list');
+  if (!data.blocks.length) {
+    blockBox.textContent = '등록된 수동 차단 시간이 없습니다.';
+  } else {
+    blockBox.innerHTML = data.blocks
+      .map(
+        (b) =>
+          `<div class="list-row"><span><strong>${b.start_time} ~ ${b.end_time}</strong> (${b.reason || '사유 없음'})</span>` +
+          `<button class="btn btn-danger-soft btn-sm" onclick="deleteBlockedSlot(${b.block_id})">해제</button></div>`
+      )
+      .join('');
+  }
+
+  const intBox = document.getElementById('integrated-schedule');
+  intBox.innerHTML = data.integrated_workers
+    .map((w) => {
+      const unav = w.unavailable.length
+        ? w.unavailable.map((u) => (u.is_all_day ? '종일 불가' : `${u.start_time}~${u.end_time} 불가`)).join(', ')
+        : '불가 일정 없음';
+      const asgn = w.assigned.length
+        ? w.assigned.map((a) => `${a.reserved_time} ${a.reservation_number}`).join(', ')
+        : '배정 예약 없음';
+      return `<div class="list-row"><div><strong>${w.name}</strong> (${w.is_active ? '활성' : '비활성'})<br>불가: ${unav} / 배정: ${asgn}</div></div>`;
+    })
+    .join('');
+}
+
+async function saveAdminSchedule() {
+  const payload = {
+    target_date: document.getElementById('sched-date').value,
+    open_time: document.getElementById('sched-open').value,
+    close_time: document.getElementById('sched-close').value,
+    slot_interval_minutes: Number(document.getElementById('sched-interval').value),
+    is_closed_all_day: document.getElementById('sched-closed').checked,
+  };
+  const { data } = await apiJson('/api/admin/schedule', 'POST', payload);
+  if (!data.ok) return showToast(data.error);
+  showToast(data.message);
+  loadAdminSchedule();
+}
+
+async function addBlockedSlot() {
+  const payload = {
+    target_date: document.getElementById('sched-date').value,
+    start_time: document.getElementById('block-start').value,
+    end_time: document.getElementById('block-end').value,
+    reason: document.getElementById('block-reason').value,
+  };
+  const { data } = await apiJson('/api/admin/schedule/block', 'POST', payload);
+  if (!data.ok) return showToast(data.error);
+  showToast(data.message);
+  loadAdminSchedule();
+}
+
+async function deleteBlockedSlot(blockId) {
+  const { data } = await apiJson(`/api/admin/schedule/block/${blockId}`, 'DELETE');
+  if (!data.ok) return showToast(data.error);
+  showToast(data.message);
+  loadAdminSchedule();
+}
+
+// 4. 결제 & 지출
+async function updatePayment(resNo, status) {
+  const { data } = await apiJson(`/api/admin/payments/${encodeURIComponent(resNo)}`, 'PUT', {
+    payment_status: status,
+  });
+  if (!data.ok) return showToast(data.error);
+  showToast(data.message);
+  setTimeout(() => location.reload(), 600);
+}
+
+async function createExpense() {
+  const payload = {
+    expense_date: document.getElementById('exp-date').value,
+    category: document.getElementById('exp-category').value,
+    amount: document.getElementById('exp-amount').value,
+    memo: document.getElementById('exp-memo').value,
+  };
+  const { data } = await apiJson('/api/admin/expenses', 'POST', payload);
+  if (!data.ok) return showToast(data.error);
+  showToast(data.message);
+  setTimeout(() => location.reload(), 600);
+}
+
+async function deleteExpense(expenseId) {
+  if (!confirm('지출 내역을 삭제할까요?')) return;
+  const { data } = await apiJson(`/api/admin/expenses/${expenseId}`, 'DELETE');
+  if (!data.ok) return showToast(data.error);
+  showToast(data.message);
+  setTimeout(() => location.reload(), 600);
+}
+
+// 5. 통계 조회
+async function loadStatistics() {
+  const start = document.getElementById('stat-start')?.value;
+  const end = document.getElementById('stat-end')?.value;
+  if (!start || !end) return;
+  const { data } = await apiJson(`/api/admin/statistics?start=${start}&end=${end}`);
+  if (!data.ok) return showToast(data.error);
+
+  document.getElementById('stat-result').innerHTML = `
+    <div class="kpi-card"><div class="kpi-label">총 예약 건수</div><div class="kpi-value">${data.total_reservations}건</div>
+      <div style="font-size:12px;color:var(--text-secondary);margin-top:4px;">대기 ${data.by_status.PENDING} · 확정 ${data.by_status.CONFIRMED} · 완료 ${data.by_status.COMPLETED} · 취소 ${data.by_status.CANCELLED}</div></div>
+    <div class="kpi-card"><div class="kpi-label">순 매출 (환불 차감)</div><div class="kpi-value" style="color:var(--primary);">${data.net_revenue.toLocaleString()}원</div></div>
+    <div class="kpi-card"><div class="kpi-label">운영 지출</div><div class="kpi-value" style="color:var(--amber-text);">${data.expense_total.toLocaleString()}원</div></div>
+    <div class="kpi-card"><div class="kpi-label">순수익</div><div class="kpi-value" style="color:var(--green-text);">${data.net_profit.toLocaleString()}원</div></div>
+  `;
+}
+
+// 6. 리뷰 관리
+async function saveReviewReply(reviewId) {
+  const reply = document.getElementById(`reply-input-${reviewId}`).value;
+  const { data } = await apiJson(`/api/admin/reviews/${reviewId}/reply`, 'PUT', { admin_reply: reply });
+  if (!data.ok) return showToast(data.error);
+  showToast(data.message);
+  setTimeout(() => location.reload(), 600);
+}
+
+async function hideReview(reviewId) {
+  const reason = prompt('규정 위반 비공개 처리 사유를 입력하세요 (필수):');
+  if (reason === null) return;
+  const { data } = await apiJson(`/api/admin/reviews/${reviewId}/hide`, 'POST', { reason });
+  if (!data.ok) return showToast(data.error);
+  showToast(data.message);
+  setTimeout(() => location.reload(), 600);
+}
+
+async function unhideReview(reviewId) {
+  const { data } = await apiJson(`/api/admin/reviews/${reviewId}/unhide`, 'POST');
+  if (!data.ok) return showToast(data.error);
+  showToast(data.message);
+  setTimeout(() => location.reload(), 600);
+}
+
+async function deleteReviewByAdmin(reviewId) {
+  const reason = prompt('규정 위반 삭제 사유를 입력하세요 (이력에 영구 보존됩니다):');
+  if (reason === null) return;
+  const { data } = await apiJson(`/api/admin/reviews/${reviewId}`, 'DELETE', { reason });
+  if (!data.ok) return showToast(data.error);
+  showToast(data.message);
+  setTimeout(() => location.reload(), 600);
+}
+
+// 7. 알림 테스트 모드 전환
+async function changeNotificationMode(mode) {
+  const { data } = await apiJson('/api/admin/settings/notification-mode', 'PUT', { mode });
+  if (!data.ok) return showToast(data.error);
+  showToast(data.message);
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+  loadAdminSchedule();
+  loadStatistics();
+});

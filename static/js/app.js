@@ -11,10 +11,215 @@ function showToast(message) {
   clearTimeout(window.__toastTimer);
   window.__toastTimer = setTimeout(() => {
     toast.classList.remove('show');
-  }, 2600);
+  }, 3200);
+}
+
+// 공통 휴대전화 본인인증 위젯 (UC-20)
+function initPhoneAuthWidgets() {
+  document.querySelectorAll('[data-phone-auth]').forEach((box) => {
+    const phoneInput = box.querySelector('[data-auth-phone]');
+    const reqBtn = box.querySelector('[data-auth-request]');
+    const codeInput = box.querySelector('[data-auth-code]');
+    const verifyBtn = box.querySelector('[data-auth-verify]');
+    const hintBox = box.querySelector('[data-auth-hint]');
+    let currentSessionId = '';
+
+    if (reqBtn) {
+      reqBtn.addEventListener('click', async () => {
+        const phone = (phoneInput?.value || '').trim();
+        const res = await fetch('/api/auth/request-code', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ phone }),
+        });
+        const data = await res.json();
+        if (!data.ok) {
+          showToast(data.error || '인증번호 요청에 실패했습니다.');
+          return;
+        }
+        currentSessionId = data.session_id;
+        showToast(data.message);
+        if (hintBox && data.demo_code) {
+          hintBox.style.display = 'block';
+          hintBox.textContent = `발송된 인증번호: ${data.demo_code} (테스트용 안내)`;
+        }
+      });
+    }
+
+    if (verifyBtn) {
+      verifyBtn.addEventListener('click', async () => {
+        const code = (codeInput?.value || '').trim();
+        const res = await fetch('/api/auth/verify-code', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ session_id: currentSessionId, code }),
+        });
+        const data = await res.json();
+        if (!data.ok) {
+          showToast(data.error || '인증에 실패했습니다.');
+          return;
+        }
+        showToast(data.message);
+        setTimeout(() => window.location.reload(), 600);
+      });
+    }
+  });
+}
+
+// 고객 예약 신청 화면: 날짜별 슬롯 실시간 로드 + FormData 제출 (UC-01)
+function initReservationForm() {
+  const form = document.getElementById('reservation-form');
+  const dateInput = document.getElementById('reserved_date');
+  const slotGrid = document.getElementById('slot-grid');
+  const selectedTimeInput = document.getElementById('selected-time');
+  const successBox = document.getElementById('reservation-success-box');
+  const issuedNoEl = document.getElementById('issued-reservation-number');
+
+  if (!form || !dateInput || !slotGrid) return;
+
+  async function loadSlots(targetDate) {
+    slotGrid.innerHTML =
+      '<div style="grid-column:1/-1;font-size:13px;color:var(--text-secondary);padding:12px 0;">예약 가능 시간을 조회하는 중...</div>';
+    selectedTimeInput.value = '';
+    try {
+      const res = await fetch(`/api/schedule/slots?date=${encodeURIComponent(targetDate)}`);
+      const data = await res.json();
+      if (!data.is_open || !data.slots || data.slots.length === 0) {
+        slotGrid.innerHTML = `<div style="grid-column:1/-1;font-size:13px;color:var(--red-text);background:var(--red-bg);padding:12px;border-radius:10px;">${data.reason || '예약 가능한 시간대가 없습니다.'}</div>`;
+        return;
+      }
+
+      slotGrid.innerHTML = '';
+      data.slots.forEach((slot) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'slot-btn';
+        btn.dataset.time = slot.time;
+        if (!slot.available) {
+          btn.disabled = true;
+          btn.textContent = slot.is_blocked
+            ? `${slot.time} (차단)`
+            : `${slot.time} (마감)`;
+        } else {
+          btn.textContent = `${slot.time} (잔여 ${slot.remaining})`;
+          btn.addEventListener('click', () => {
+            slotGrid.querySelectorAll('.slot-btn').forEach((b) => b.classList.remove('selected'));
+            btn.classList.add('selected');
+            selectedTimeInput.value = slot.time;
+          });
+        }
+        slotGrid.appendChild(btn);
+      });
+    } catch {
+      slotGrid.innerHTML =
+        '<div style="grid-column:1/-1;font-size:13px;color:var(--red-text);">시간대 조회 중 오류가 발생했습니다.</div>';
+    }
+  }
+
+  loadSlots(dateInput.value);
+  dateInput.addEventListener('change', () => loadSlots(dateInput.value));
+
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    if (!selectedTimeInput.value) {
+      showToast('희망 예약 시간대를 선택해주세요.');
+      return;
+    }
+    const fd = new FormData(form);
+    const res = await fetch('/api/reservations', {
+      method: 'POST',
+      body: fd,
+    });
+    const data = await res.json();
+    if (!data.ok) {
+      showToast(data.error || '예약 신청에 실패했습니다.');
+      if (data.code === 'SLOT_FULL') {
+        // 기존 입력 정보는 유지한 채 시간대 목록만 갱신
+        loadSlots(dateInput.value);
+      }
+      return;
+    }
+    form.style.display = 'none';
+    if (issuedNoEl) issuedNoEl.textContent = data.reservation_number;
+    if (successBox) successBox.style.display = 'flex';
+    showToast(data.message);
+  });
+}
+
+// 고객 예약 취소 버튼 (UC-03)
+function initCustomerCancelButtons() {
+  document.querySelectorAll('[data-cancel-reservation]').forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      const resNo = btn.dataset.cancelReservation;
+      if (!confirm(`예약(${resNo})을 정말 취소하시겠습니까?`)) return;
+      const res = await fetch(`/api/reservations/${encodeURIComponent(resNo)}/cancel`, {
+        method: 'POST',
+      });
+      const data = await res.json();
+      if (!data.ok) {
+        showToast(data.error || '예약 취소에 실패했습니다.');
+        return;
+      }
+      showToast(data.message);
+      setTimeout(() => window.location.reload(), 700);
+    });
+  });
+}
+
+// 고객 리뷰 등록·수정·삭제 (UC-05)
+function initCustomerReviewForms() {
+  document.querySelectorAll('[data-review-form]').forEach((box) => {
+    const resNo = box.dataset.reviewForm;
+    const hasReview = box.dataset.hasReview === '1';
+    const ratingEl = box.querySelector('[data-review-rating]');
+    const contentEl = box.querySelector('[data-review-content]');
+    const submitBtn = box.querySelector('[data-review-save]');
+    const deleteBtn = box.querySelector('[data-review-delete]');
+
+    if (submitBtn) {
+      submitBtn.addEventListener('click', async () => {
+        const res = await fetch(`/api/reservations/${encodeURIComponent(resNo)}/review`, {
+          method: hasReview ? 'PUT' : 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            rating: Number(ratingEl?.value || 5),
+            content: (contentEl?.value || '').trim(),
+          }),
+        });
+        const data = await res.json();
+        if (!data.ok) {
+          showToast(data.error || '리뷰 저장에 실패했습니다.');
+          return;
+        }
+        showToast(data.message);
+        setTimeout(() => window.location.reload(), 600);
+      });
+    }
+
+    if (deleteBtn) {
+      deleteBtn.addEventListener('click', async () => {
+        if (!confirm('작성한 리뷰를 삭제하시겠습니까?')) return;
+        const res = await fetch(`/api/reservations/${encodeURIComponent(resNo)}/review`, {
+          method: 'DELETE',
+        });
+        const data = await res.json();
+        if (!data.ok) {
+          showToast(data.error || '리뷰 삭제에 실패했습니다.');
+          return;
+        }
+        showToast(data.message);
+        setTimeout(() => window.location.reload(), 600);
+      });
+    }
+  });
 }
 
 document.addEventListener('DOMContentLoaded', () => {
+  initPhoneAuthWidgets();
+  initReservationForm();
+  initCustomerCancelButtons();
+  initCustomerReviewForms();
+
   // 관리자 사이드바 탭 전환
   const adminBtns = document.querySelectorAll('.admin-menu-btn[data-tab]');
   const adminPanels = document.querySelectorAll('.admin-tab-panel');
@@ -36,17 +241,6 @@ document.addEventListener('DOMContentLoaded', () => {
       workerPanels.forEach((p) => {
         p.style.display = p.id === target ? 'block' : 'none';
       });
-    });
-  });
-
-  // 시간 슬롯 선택 (고객 예약 화면)
-  const slotBtns = document.querySelectorAll('.slot-btn:not(:disabled)');
-  slotBtns.forEach((btn) => {
-    btn.addEventListener('click', () => {
-      slotBtns.forEach((b) => b.classList.remove('selected'));
-      btn.classList.add('selected');
-      const hiddenInput = document.getElementById('selected-time');
-      if (hiddenInput) hiddenInput.value = btn.dataset.time;
     });
   });
 

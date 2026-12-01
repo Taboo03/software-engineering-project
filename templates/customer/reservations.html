@@ -11,27 +11,53 @@
   </header>
 
   <main class="customer-main">
-    <section class="form-card">
+    {% if not auth_session %}
+    <section class="form-card" data-phone-auth>
+      <h2 class="section-title">휴대전화 본인인증</h2>
+      <p style="font-size:13px;color:var(--text-secondary);">예약 시 사용한 휴대전화 번호로 본인인증을 완료하면 본인의 예약 내역만 안전하게 조회할 수 있습니다.</p>
       <div class="form-group">
-        <label class="form-label">인증된 휴대전화 번호</label>
+        <label class="form-label">휴대전화 번호</label>
         <div class="inline-row">
-          <input type="tel" class="form-input" value="010-1234-5678" readonly />
-          <button type="button" class="btn btn-outline btn-sm" onclick="showToast('세션이 유효합니다. (잔여 28분)')">재인증</button>
+          <input type="tel" class="form-input" data-auth-phone placeholder="010-1234-5678" />
+          <button type="button" class="btn btn-outline" data-auth-request style="white-space:nowrap;">인증번호 요청</button>
         </div>
+      </div>
+      <div data-auth-hint style="display:none;background:var(--surface-soft);color:var(--primary);padding:10px 12px;border-radius:8px;font-size:13px;font-weight:700;"></div>
+      <div class="form-group">
+        <label class="form-label">인증번호 입력</label>
+        <div class="inline-row">
+          <input type="text" class="form-input" data-auth-code placeholder="6자리 숫자" maxlength="6" />
+          <button type="button" class="btn btn-primary" data-auth-verify style="white-space:nowrap;">인증 확인</button>
+        </div>
+      </div>
+    </section>
+    {% else %}
+    <section class="form-card">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+        <div>
+          <div style="font-size:12px;color:var(--text-secondary);font-weight:600;">인증된 휴대전화 번호</div>
+          <div style="font-size:16px;font-weight:800;">{{ auth_session.phone }} <span style="font-size:12px;color:var(--green-text);font-weight:600;">(잔여 {{ auth_session.remaining_minutes }}분)</span></div>
+        </div>
+        <button type="button" class="btn btn-outline btn-sm" onclick="fetch('/api/auth/logout',{method:'POST'}).then(()=>location.reload())">다른 번호 조회</button>
       </div>
     </section>
 
     <section class="section-block">
       <h2 class="section-title">신청한 예약 목록 ({{ reservations|length }}건)</h2>
+      {% if not reservations %}
+      <div class="panel-card" style="text-align:center;color:var(--text-secondary);padding:32px 16px;">
+        조회된 예약 내역이 없습니다.
+      </div>
+      {% endif %}
       {% for r in reservations %}
       <article class="panel-card" style="margin-bottom:0;">
         <div class="job-top">
-          <span style="font-weight:800;font-size:15px;">{{ r.number }}</span>
+          <span style="font-weight:800;font-size:15px;">{{ r.reservation_number }}</span>
           <span class="badge {% if r.status == 'PENDING' %}badge-pending{% elif r.status == 'CONFIRMED' %}badge-confirmed{% elif r.status == 'COMPLETED' %}badge-completed{% else %}badge-cancelled{% endif %}">
             {{ r.status_label }}
           </span>
         </div>
-        <p style="font-size:14px;color:var(--text-secondary);margin-bottom:4px;">{{ r.date }} {{ r.time }} · 화장실 {{ r.bathrooms }}개</p>
+        <p style="font-size:14px;color:var(--text-secondary);margin-bottom:4px;">{{ r.reserved_date }} {{ r.reserved_time }} · 화장실 {{ r.bathroom_count }}개</p>
         <p style="font-size:14px;color:var(--text);font-weight:600;margin-bottom:12px;">{{ r.address }}</p>
         <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
           <span style="font-size:13px;color:var(--text-secondary);">
@@ -42,13 +68,14 @@
             {% if r.status == 'COMPLETED' %}
               <a href="{{ url_for('customer_results') }}" class="btn btn-primary btn-sm">결과·리뷰 보기</a>
             {% elif r.status in ['PENDING', 'CONFIRMED'] %}
-              <button type="button" class="btn btn-danger-soft btn-sm" onclick="showToast('예약 취소 시 상태가 취소로 기록되고 잔여 수용 건수가 복구됩니다.')">예약 취소</button>
+              <button type="button" class="btn btn-danger-soft btn-sm" data-cancel-reservation="{{ r.reservation_number }}">예약 취소</button>
             {% endif %}
           </div>
         </div>
       </article>
       {% endfor %}
     </section>
+    {% endif %}
   </main>
 </div>
 {% endblock %}

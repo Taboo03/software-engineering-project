@@ -1,1 +1,125 @@
-# 소프트웨어 공학 프로젝트 - 1조
+# 화장실청소하는청년 — 청소 서비스 예약 운영관리 시스템
+
+소프트웨어공학 1조 설계 문서(요구분석명세서, 유스케이스 명세서, 클래스 다이어그램)를 기반으로 구현한 **Python Flask + SQLite** 기반의 청소 서비스 예약·운영 통합 웹 시스템입니다.
+
+---
+
+## 주요 기능
+
+- **고객용 사이트 (비회원)**
+  - 휴대전화 본인인증 및 30분 세션 유지 (`UC-20`)
+  - 실시간 잔여 수용 건수 조회, 작업 전 사진 필수 첨부, 동시성 제어 예약 신청 (`UC-01`)
+  - 본인 예약 조회 및 취소(영구 삭제 금지, 결제 완료 건 `환불 대기` 자동 전환, 수용량 복구) (`UC-02`, `UC-03`)
+  - 청소 완료 전·후 사진 비교, 관리자 안내사항 확인, 리뷰 등록·수정·삭제 (`UC-04`, `UC-05`)
+  - 외부 상담 채널(오픈채팅) 연결 (`UC-06`)
+- **관리자용 사이트**
+  - 통합 직원 로그인(`/login`) 또는 `/admin/login` 인증 및 권한 분리 (`UC-07`)
+  - 운영 현황 대시보드(오늘 예약, 확정 대기, 작업 완료, 오늘 매출) (`UC-08`)
+  - 예약 상세/수정/취소, 예약 확정(최종 금액 + 배정 가능 작업자 검증 + 중복 배정 차단) (`UC-09`, `UC-10`)
+  - 카카오톡 알림톡 발송 및 실패 시 SMS 자동 대체 발송 + 이력 기록 (`UC-21`)
+  - 날짜별 영업시간·간격·수동 차단 관리(기존 예약 충돌 방지) 및 작업자 통합 일정표 (`UC-11`)
+  - 작업자 계정 등록·수정·활성/비활성·삭제(과거 담당자명 영구 보존) (`UC-12`)
+  - 결제 상태 관리(`미결제`/`결제 완료`/`환불 대기`/`환불 완료`), 운영 지출 관리, 기간별 통계 (`UC-13 ~ UC-15`)
+  - 리뷰 공식 답변, 규정 위반 비공개/삭제 및 처리 이력(`ReviewActionLog`) 영구 보존 (`UC-16`)
+- **작업자용 사이트**
+  - 활성 계정 검증 로그인 및 본인 배정 작업만 조회 (`UC-17`, `UC-18`)
+  - 작업 전 사진 확인, 작업 후 사진 필수 등록 및 완료 처리(완료 후 사진 보완 지원) (`UC-19`)
+  - 작업 불가 일정 등록·수정·삭제(확정 배정 예약 충돌 차단, 고객 예약 가능 시간대 즉시 반영) (`UC-22`)
+
+---
+
+## 기술 스택
+
+- **Backend**: Python 3.11+, Flask 3.x, SQLite (WAL 모드, `BEGIN IMMEDIATE` 트랜잭션 동시성 제어)
+- **Frontend**: HTML5, CSS3 (PC·모바일 반응형, 한국어 UI), Vanilla JavaScript
+- **Security**: Werkzeug 비밀번호 단방향 해시, 인증번호 HMAC-SHA256 해시, 휴대전화 번호 대칭 암호화 + 검색용 해시
+- **Testing**: `pytest` (17개 자동화 테스트 스위트)
+
+---
+
+## 실행 방법
+
+### 1. Windows (PowerShell / CMD)
+```powershell
+git clone https://github.com/Taboo03/software-engineering-project.git
+cd software-engineering-project
+
+python -m venv .venv
+.venv\Scripts\activate
+pip install -r requirements.txt
+
+# SQLite DB 생성 및 시연용 데이터 적재
+python init_db.py --reset
+
+# 서버 실행 (http://127.0.0.1:5001)
+python app.py
+```
+
+### 2. macOS / Linux
+```bash
+git clone https://github.com/Taboo03/software-engineering-project.git
+cd software-engineering-project
+
+python3 -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt
+
+# SQLite DB 생성 및 시연용 데이터 적재
+python init_db.py --reset
+
+# 서버 실행 (http://127.0.0.1:5001)
+python app.py
+```
+
+### 3. 자동화 테스트 실행
+```bash
+pytest -v
+```
+
+---
+
+## 시연용 계정 및 초기 데이터
+
+`python init_db.py --reset` 실행 시 아래 계정과 가상 데이터(향후 14일 영업 일정, 예약 5건, 리뷰 2건, 알림 이력 3건, 지출 3건)가 자동 생성됩니다.
+
+| 역할 | 로그인 경로 | 아이디 / 번호 | 비밀번호 / 비고 |
+| --- | --- | --- | --- |
+| **관리자 (Root)** | `/login` (또는 `/admin/login`) | `admin` | `admin1234` |
+| **작업자 (활성)** | `/login` (또는 `/worker/login`) | `worker1` (홍길동), `worker2` (김청소) | `worker1234` |
+| **작업자 (비활성)** | `/login` (또는 `/worker/login`) | `worker3` (이휴직) | `worker1234` (로그인 차단 테스트용) |
+| **고객 (샘플 보유)** | `/reserve`, `/reservations`, `/results` | `010-1234-5678` | 인증번호 요청 시 화면에 테스트 코드 안내 |
+
+---
+
+## 프로젝트 구조
+
+```text
+├── app.py                     # Flask 메인 앱 (고객 라우트, 통합 로그인, 블루프린트 등록)
+├── database.py                # SQLite 연결, WAL/FK 설정, 시스템 설정 헬퍼
+├── schema.sql                 # 13개 도메인 테이블 + system_settings DDL
+├── init_db.py                 # DB 생성 및 시연용 계정·데이터 시딩 스크립트
+├── security.py                # 비밀번호/인증번호 해시, 휴대전화 암호화/복호화
+├── export_static.py           # GitHub Pages 정적 디자인 내보내기 스크립트
+├── routes/
+│   ├── admin_api.py           # 관리자 REST API (UC-09 ~ UC-16, UC-21)
+│   └── worker_api.py          # 작업자 REST API (UC-18, UC-19, UC-22)
+├── services/
+│   ├── auth.py                # 권한 데코레이터 & 휴대전화 30분 인증 세션 (UC-20)
+│   ├── schedule.py            # 영업시간·차단·작업자 가용성·잔여 수용 건수 계산 엔진
+│   ├── external.py            # 모의 SMS 인증 및 알림톡→SMS 자동 대체 어댑터 (UC-21)
+│   └── uploads.py             # 작업 전/후 사진 확장자 검증 및 저장
+├── templates/                 # 고객·관리자·작업자·통합 로그인 HTML 템플릿
+├── static/                    # 공통 CSS, 고객/관리자/작업자 JS, 업로드 이미지
+├── tests/                     # pytest 자동화 테스트 (17개 테스트 케이스)
+└── docs/                      # 설계 PDF 및 최종 제출 산출물 문서
+```
+
+---
+
+## 최종 산출물 문서
+
+- [유스케이스별 구현 추적표](docs/UC_TRACEABILITY.md)
+- [기능 검증 결과표](docs/VERIFICATION_REPORT.md)
+- [설계 변경 및 오류·수정 이력](docs/CHANGE_AND_ISSUE_LOG.md)
+- [시연 영상 촬영 순서](docs/DEMO_SCRIPT.md)
+- [포트폴리오 작성용 기술 문서](docs/PORTFOLIO_TECH_DOC.md)

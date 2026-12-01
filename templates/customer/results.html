@@ -11,54 +11,99 @@
   </header>
 
   <main class="customer-main">
-    {% for r in reservations %}
-    <section class="panel-card" style="margin-bottom:0;">
-      <div class="job-top">
-        <span style="font-weight:800;font-size:16px;">{{ r.number }}</span>
-        <span class="badge badge-completed">작업 완료</span>
-      </div>
-      <p style="font-size:14px;color:var(--text-secondary);margin-bottom:14px;">
-        {{ r.date }} {{ r.time }} · {{ r.address }} · 담당: {{ r.worker_name }}
-      </p>
-
-      <div class="quick-grid" style="margin-bottom:16px;">
-        <div style="background:#f8fafc;border:1px solid var(--border);border-radius:12px;padding:28px 12px;text-align:center;">
-          <div style="font-size:12px;font-weight:700;color:var(--text-secondary);margin-bottom:6px;">BEFORE</div>
-          <div style="font-size:13px;color:var(--text-muted);">작업 전 사진 영역</div>
-        </div>
-        <div style="background:#eef4ff;border:1px solid #bfdbfe;border-radius:12px;padding:28px 12px;text-align:center;">
-          <div style="font-size:12px;font-weight:700;color:var(--primary);margin-bottom:6px;">AFTER</div>
-          <div style="font-size:13px;color:var(--primary);">작업 후 사진 영역</div>
+    {% if not auth_session %}
+    <section class="form-card" data-phone-auth>
+      <h2 class="section-title">휴대전화 본인인증</h2>
+      <p style="font-size:13px;color:var(--text-secondary);">청소 완료 전·후 사진 확인과 리뷰 관리는 휴대전화 본인인증 후 이용 가능합니다.</p>
+      <div class="form-group">
+        <label class="form-label">휴대전화 번호</label>
+        <div class="inline-row">
+          <input type="tel" class="form-input" data-auth-phone placeholder="010-1234-5678" />
+          <button type="button" class="btn btn-outline" data-auth-request style="white-space:nowrap;">인증번호 요청</button>
         </div>
       </div>
-
-      <div class="admin-reply" style="margin-top:0;">
-        <strong>관리자 안내사항</strong>
-        실리콘 부위 곰팡이 제거 약품 처리 완료했습니다. 환기를 2시간 이상 유지해주시면 더욱 좋습니다.
+      <div data-auth-hint style="display:none;background:var(--surface-soft);color:var(--primary);padding:10px 12px;border-radius:8px;font-size:13px;font-weight:700;"></div>
+      <div class="form-group">
+        <label class="form-label">인증번호 입력</label>
+        <div class="inline-row">
+          <input type="text" class="form-input" data-auth-code placeholder="6자리 숫자" maxlength="6" />
+          <button type="button" class="btn btn-primary" data-auth-verify style="white-space:nowrap;">인증 확인</button>
+        </div>
       </div>
     </section>
+    {% else %}
+      {% if not reservations %}
+      <div class="panel-card" style="text-align:center;color:var(--text-secondary);padding:32px 16px;">
+        아직 청소 완료된 예약 내역이 없습니다.
+      </div>
+      {% endif %}
+      {% for r in reservations %}
+      <section class="panel-card" style="margin-bottom:0;">
+        <div class="job-top">
+          <span style="font-weight:800;font-size:16px;">{{ r.reservation_number }}</span>
+          <span class="badge badge-completed">작업 완료</span>
+        </div>
+        <p style="font-size:14px;color:var(--text-secondary);margin-bottom:14px;">
+          {{ r.reserved_date }} {{ r.reserved_time }} · {{ r.address }} · 담당: {{ r.assigned_worker_name or "-" }}
+        </p>
 
-    <section id="review-section" class="form-card">
-      <h2 class="section-title">이 예약에 대한 리뷰 작성</h2>
-      <div class="form-group">
-        <label class="form-label">별점</label>
-        <select class="form-select">
-          <option value="5">★★★★★ (5점 - 매우 만족)</option>
-          <option value="4">★★★★☆ (4점 - 만족)</option>
-          <option value="3">★★★☆☆ (3점 - 보통)</option>
-          <option value="2">★★☆☆☆ (2점 - 아쉬움)</option>
-          <option value="1">★☆☆☆☆ (1점 - 불만족)</option>
-        </select>
-      </div>
-      <div class="form-group">
-        <label class="form-label">리뷰 내용</label>
-        <textarea class="form-textarea" rows="3" placeholder="청소 서비스 이용 후기를 남겨주세요. 메인화면에 즉시 반영됩니다."></textarea>
-      </div>
-      <button type="button" class="btn btn-primary btn-full" onclick="showToast('리뷰가 등록되었습니다.')">
-        리뷰 저장하기
-      </button>
-    </section>
-    {% endfor %}
+        <div class="quick-grid" style="margin-bottom:16px;">
+          <div style="background:#f8fafc;border:1px solid var(--border);border-radius:12px;padding:10px;text-align:center;">
+            <div style="font-size:12px;font-weight:700;color:var(--text-secondary);margin-bottom:6px;">BEFORE</div>
+            {% if r.before_photos %}
+            <img src="{{ r.before_photos[0] }}" alt="작업 전 사진" style="width:100%;border-radius:8px;display:block;" />
+            {% else %}
+            <div style="padding:24px 0;font-size:13px;color:var(--text-muted);">사진 없음</div>
+            {% endif %}
+          </div>
+          <div style="background:#eef4ff;border:1px solid #bfdbfe;border-radius:12px;padding:10px;text-align:center;">
+            <div style="font-size:12px;font-weight:700;color:var(--primary);margin-bottom:6px;">AFTER</div>
+            {% if r.after_photos %}
+            <img src="{{ r.after_photos[0] }}" alt="작업 후 사진" style="width:100%;border-radius:8px;display:block;" />
+            {% else %}
+            <div style="padding:24px 0;font-size:13px;color:var(--primary);">사진 없음</div>
+            {% endif %}
+          </div>
+        </div>
+
+        {% if r.admin_notice %}
+        <div class="admin-reply" style="margin-top:0;">
+          <strong>관리자 안내사항</strong>
+          {{ r.admin_notice }}
+        </div>
+        {% endif %}
+      </section>
+
+      <section id="review-section" class="form-card" data-review-form="{{ r.reservation_number }}" data-has-review="{{ '1' if r.review else '0' }}">
+        <h2 class="section-title">{{ "작성한 리뷰" if r.review else "이 예약에 대한 리뷰 작성" }}</h2>
+        {% if r.review and r.review.is_hidden %}
+        <div style="background:var(--amber-bg);color:var(--amber-text);padding:10px 12px;border-radius:8px;font-size:13px;font-weight:600;">
+          관리자에 의해 비공개 처리된 리뷰입니다. (사유: {{ r.review.hidden_reason }})
+        </div>
+        {% endif %}
+        <div class="form-group">
+          <label class="form-label">별점</label>
+          <select class="form-select" data-review-rating>
+            {% for s in [5, 4, 3, 2, 1] %}
+            <option value="{{ s }}" {% if r.review and r.review.rating == s %}selected{% endif %}>{{ "★" * s }}{{ "☆" * (5 - s) }} ({{ s }}점)</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="form-group">
+          <label class="form-label">리뷰 내용</label>
+          <textarea class="form-textarea" rows="3" data-review-content placeholder="청소 서비스 이용 후기를 남겨주세요.">{{ r.review.content if r.review else "" }}</textarea>
+        </div>
+        <div style="display:flex;gap:8px;">
+          <button type="button" class="btn btn-primary" style="flex:1;" data-review-save>
+            {{ "리뷰 수정하기" if r.review else "리뷰 저장하기" }}
+          </button>
+          {% if r.review %}
+          <button type="button" class="btn btn-danger-soft" data-review-delete>삭제</button>
+          {% endif %}
+        </div>
+      </section>
+      {% endfor %}
+    {% endif %}
   </main>
 </div>
 {% endblock %}
