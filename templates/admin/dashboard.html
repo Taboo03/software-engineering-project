@@ -14,8 +14,11 @@
       <button type="button" class="admin-menu-btn" data-tab="tab-payments">결제·지출 관리</button>
       <button type="button" class="admin-menu-btn" data-tab="tab-stats">통계 조회</button>
       <button type="button" class="admin-menu-btn" data-tab="tab-reviews">리뷰 관리</button>
-      <button type="button" class="admin-menu-btn" data-tab="tab-demo">알림·시연 설정</button>
+      <button type="button" class="admin-menu-btn" data-tab="tab-notifications">알림 발송 이력</button>
     </nav>
+    <div style="margin-top:auto;padding-top:16px;border-top:1px solid rgba(255,255,255,0.08);">
+      <a href="{{ url_for('customer_home') }}" class="admin-menu-btn" style="font-size:13px;color:#94a3b8;">← 고객 사이트</a>
+    </div>
   </aside>
 
   <!-- 우측 메인 컨텐츠 -->
@@ -227,18 +230,46 @@
       {% endfor %}
     </section>
 
-    <!-- 8. 알림·시연 설정 -->
-    <section id="tab-demo" class="admin-tab-panel">
-      <h1 class="page-title">알림 발송 이력 & 시연 모드 설정</h1>
+    <!-- 8. 알림 발송 이력 -->
+    <section id="tab-notifications" class="admin-tab-panel">
+      <h1 class="page-title">알림 발송 이력</h1>
       <div class="panel-card">
-        <div class="panel-title">모의 외부 API 시나리오 선택</div>
-        <div class="form-group">
-          <label class="form-label">카카오톡 알림톡 발송 시뮬레이션</label>
-          <select class="form-select">
-            <option>정상 발송 (알림톡 성공)</option>
-            <option>알림톡 실패 → SMS 자동 대체 발송 재현</option>
-            <option>알림톡 + SMS 모두 실패 재현</option>
-          </select>
+        <div class="panel-title">카카오톡 알림톡 / SMS 대체 발송 기록</div>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>예약번호</th>
+                <th>유형</th>
+                <th>발송 채널</th>
+                <th>결과</th>
+                <th>발송 일시</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>R-20261201-002</strong></td>
+                <td>예약 확정</td>
+                <td>카카오 알림톡</td>
+                <td><span class="badge badge-completed">성공</span></td>
+                <td>2026-12-01 09:15</td>
+              </tr>
+              <tr>
+                <td><strong>R-20261130-004</strong></td>
+                <td>관리자 취소</td>
+                <td>카카오 알림톡</td>
+                <td><span class="badge badge-refund">실패</span></td>
+                <td>2026-11-30 14:02</td>
+              </tr>
+              <tr>
+                <td><strong>R-20261130-004</strong></td>
+                <td>관리자 취소 (대체)</td>
+                <td>문자(SMS)</td>
+                <td><span class="badge badge-completed">성공</span></td>
+                <td>2026-11-30 14:02</td>
+              </tr>
+            </tbody>
+          </table>
         </div>
       </div>
     </section>

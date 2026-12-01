@@ -115,5 +115,15 @@
       </div>
     </section>
   </main>
+
+  <footer class="site-footer">
+    <div class="footer-brand">화장실청소하는청년</div>
+    <p class="footer-info">영업시간 09:00 ~ 20:00 · 기본 화장실 청소 1회 30,000원~</p>
+    <div class="footer-links">
+      <a href="{{ url_for('admin_dashboard') }}">관리자 페이지</a>
+      <span>·</span>
+      <a href="{{ url_for('worker_home') }}">작업자 페이지</a>
+    </div>
+  </footer>
 </div>
 {% endblock %}

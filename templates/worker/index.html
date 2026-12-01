@@ -8,7 +8,10 @@
       <h1 class="worker-title">작업자 전용 페이지</h1>
       <p style="font-size:13px;color:var(--text-secondary);">홍길동 작업자님 · 로그인됨</p>
     </div>
-    <span class="badge badge-confirmed">활성 계정</span>
+    <div style="display:flex;align-items:center;gap:8px;">
+      <span class="badge badge-confirmed">활성 계정</span>
+      <a href="{{ url_for('customer_home') }}" class="btn btn-outline btn-sm">메인</a>
+    </div>
   </header>
 
   <div class="pill-tabs">
