@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>예약 내역 조회 - 화장실청소하는청년</title>
+  <link rel="stylesheet" href="static/css/style.css" />
+</head>
+<body>
+  
+<div class="customer-shell">
+  <header class="customer-header">
+    <a href="index.html" class="brand">
+      <span class="brand-icon">←</span>
+      <span>예약 내역 조회</span>
+    </a>
+  </header>
+
+  <main class="customer-main">
+    <section class="form-card">
+      <div class="form-group">
+        <label class="form-label">인증된 휴대전화 번호</label>
+        <div class="inline-row">
+          <input type="tel" class="form-input" value="010-1234-5678" readonly />
+          <button type="button" class="btn btn-outline btn-sm" onclick="showToast('세션이 유효합니다. (잔여 28분)')">재인증</button>
+        </div>
+      </div>
+    </section>
+
+    <section class="section-block">
+      <h2 class="section-title">신청한 예약 목록 (4건)</h2>
+      
+      <article class="panel-card" style="margin-bottom:0;">
+        <div class="job-top">
+          <span style="font-weight:800;font-size:15px;">R-20261201-001</span>
+          <span class="badge badge-pending">
+            대기
+          </span>
+        </div>
+        <p style="font-size:14px;color:var(--text-secondary);margin-bottom:4px;">2026-12-01 10:00 · 화장실 1개</p>
+        <p style="font-size:14px;color:var(--text);font-weight:600;margin-bottom:12px;">목포대 인근 원룸 302호</p>
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+          <span style="font-size:13px;color:var(--text-secondary);">
+            결제: <strong>미결제</strong>
+            
+          </span>
+          <div style="display:flex;gap:8px;">
+            
+              <button type="button" class="btn btn-danger-soft btn-sm" onclick="showToast('예약 취소 시 상태가 취소로 기록되고 잔여 수용 건수가 복구됩니다.')">예약 취소</button>
+            
+          </div>
+        </div>
+      </article>
+      
+      <article class="panel-card" style="margin-bottom:0;">
+        <div class="job-top">
+          <span style="font-weight:800;font-size:15px;">R-20261201-002</span>
+          <span class="badge badge-confirmed">
+            확정
+          </span>
+        </div>
+        <p style="font-size:14px;color:var(--text-secondary);margin-bottom:4px;">2026-12-01 14:00 · 화장실 1개</p>
+        <p style="font-size:14px;color:var(--text);font-weight:600;margin-bottom:12px;">목포대 인근 원룸 204호</p>
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+          <span style="font-size:13px;color:var(--text-secondary);">
+            결제: <strong>결제 완료</strong>
+             (35,000원)
+          </span>
+          <div style="display:flex;gap:8px;">
+            
+              <button type="button" class="btn btn-danger-soft btn-sm" onclick="showToast('예약 취소 시 상태가 취소로 기록되고 잔여 수용 건수가 복구됩니다.')">예약 취소</button>
+            
+          </div>
+        </div>
+      </article>
+      
+      <article class="panel-card" style="margin-bottom:0;">
+        <div class="job-top">
+          <span style="font-weight:800;font-size:15px;">R-20261201-003</span>
+          <span class="badge badge-completed">
+            완료
+          </span>
+        </div>
+        <p style="font-size:14px;color:var(--text-secondary);margin-bottom:4px;">2026-12-01 09:00 · 화장실 2개</p>
+        <p style="font-size:14px;color:var(--text);font-weight:600;margin-bottom:12px;">무안군 청계면 도림로 12</p>
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+          <span style="font-size:13px;color:var(--text-secondary);">
+            결제: <strong>결제 완료</strong>
+             (60,000원)
+          </span>
+          <div style="display:flex;gap:8px;">
+            
+              <a href="results.html" class="btn btn-primary btn-sm">결과·리뷰 보기</a>
+            
+          </div>
+        </div>
+      </article>
+      
+      <article class="panel-card" style="margin-bottom:0;">
+        <div class="job-top">
+          <span style="font-weight:800;font-size:15px;">R-20261130-004</span>
+          <span class="badge badge-cancelled">
+            취소
+          </span>
+        </div>
+        <p style="font-size:14px;color:var(--text-secondary);margin-bottom:4px;">2026-11-30 16:00 · 화장실 1개</p>
+        <p style="font-size:14px;color:var(--text);font-weight:600;margin-bottom:12px;">목포시 하당로 88 101동 502호</p>
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+          <span style="font-size:13px;color:var(--text-secondary);">
+            결제: <strong>환불 대기</strong>
+             (30,000원)
+          </span>
+          <div style="display:flex;gap:8px;">
+            
+          </div>
+        </div>
+      </article>
+      
+    </section>
+  </main>
+</div>
+
+
+  <script src="static/js/app.js"></script>
+</body>
+</html>
