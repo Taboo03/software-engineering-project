@@ -66,11 +66,15 @@ function initPhoneAuthWidgets() {
   });
 }
 
-// 카카오(다음) 우편번호 주소 검색
+// 카카오 우편번호 주소 검색
 function openAddressSearch() {
   const baseInput = document.getElementById('address_base');
   const detailInput = document.getElementById('address_detail');
-  if (typeof daum === 'undefined' || !daum.Postcode) {
+  const PostcodeCtor =
+    (typeof kakao !== 'undefined' && kakao.Postcode) ||
+    (typeof daum !== 'undefined' && daum.Postcode);
+
+  if (!PostcodeCtor) {
     if (baseInput) {
       baseInput.readOnly = false;
       baseInput.style.background = '#ffffff';
@@ -79,7 +83,7 @@ function openAddressSearch() {
     showToast('주소 검색 창을 불러올 수 없어 직접 입력 모드로 전환했습니다.');
     return;
   }
-  new daum.Postcode({
+  new PostcodeCtor({
     oncomplete: function (data) {
       let addr = data.roadAddress || data.jibunAddress || '';
       if (data.buildingName && data.apartment === 'Y') {
