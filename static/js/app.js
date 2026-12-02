@@ -60,7 +60,16 @@ function initPhoneAuthWidgets() {
           return;
         }
         showToast(data.message);
-        setTimeout(() => window.location.reload(), 600);
+        if (box.dataset.noReload === '1') {
+          box.innerHTML =
+            `<h2 class="section-title">1. 휴대전화 본인인증</h2>` +
+            `<div style="background:var(--green-bg);color:var(--green-text);padding:12px 14px;border-radius:10px;font-size:13px;font-weight:600;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">` +
+            `<span>✓ 인증 완료: ${data.phone} (잔여 ${data.remaining_minutes}분)</span>` +
+            `<button type="button" class="btn btn-outline btn-sm" onclick="fetch('/api/auth/logout',{method:'POST'}).then(()=>location.reload())">번호 변경</button>` +
+            `</div>`;
+        } else {
+          setTimeout(() => window.location.reload(), 600);
+        }
       });
     }
   });

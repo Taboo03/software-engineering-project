@@ -13,7 +13,7 @@
 
   <main class="customer-main">
     <!-- 1단계: 휴대전화 본인인증 -->
-    <section class="form-card" data-phone-auth>
+    <section class="form-card" data-phone-auth data-no-reload="1">
       <h2 class="section-title">1. 휴대전화 본인인증</h2>
       {% if auth_session %}
       <div style="background:var(--green-bg);color:var(--green-text);padding:12px 14px;border-radius:10px;font-size:13px;font-weight:600;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
