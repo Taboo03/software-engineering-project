@@ -76,8 +76,13 @@
           <input id="customer_name" name="customer_name" type="text" class="form-input" placeholder="예: 홍길동" required />
         </div>
         <div class="form-group">
-          <label class="form-label" for="address">청소할 주소</label>
-          <input id="address" name="address" type="text" class="form-input" placeholder="예: 전남 무안군 청계면 영산로 1666, 302호" required />
+          <label class="form-label" for="address_base">청소할 주소</label>
+          <div class="inline-row">
+            <input id="address_base" type="text" class="form-input" placeholder="주소 검색 버튼을 눌러주세요" readonly onclick="openAddressSearch()" style="cursor:pointer;background:#f8fafc;" />
+            <button type="button" class="btn btn-outline" style="white-space:nowrap;" onclick="openAddressSearch()">주소 검색</button>
+          </div>
+          <input id="address_detail" type="text" class="form-input" placeholder="상세 주소 입력 (예: 302호, 101동 502호)" style="margin-top:6px;" />
+          <input id="address" name="address" type="hidden" />
         </div>
         <div class="form-group">
           <label class="form-label" for="bathroom_count">화장실 개수</label>
@@ -110,4 +115,5 @@
     </form>
   </main>
 </div>
+<script src="https://t1.daumcdn.net/mapjsapi/bundle/postcode/prod/postcode.v2.js"></script>
 {% endblock %}

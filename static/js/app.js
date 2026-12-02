@@ -66,6 +66,31 @@ function initPhoneAuthWidgets() {
   });
 }
 
+// 카카오(다음) 우편번호 주소 검색
+function openAddressSearch() {
+  const baseInput = document.getElementById('address_base');
+  const detailInput = document.getElementById('address_detail');
+  if (typeof daum === 'undefined' || !daum.Postcode) {
+    if (baseInput) {
+      baseInput.readOnly = false;
+      baseInput.style.background = '#ffffff';
+      baseInput.focus();
+    }
+    showToast('주소 검색 창을 불러올 수 없어 직접 입력 모드로 전환했습니다.');
+    return;
+  }
+  new daum.Postcode({
+    oncomplete: function (data) {
+      let addr = data.roadAddress || data.jibunAddress || '';
+      if (data.buildingName && data.apartment === 'Y') {
+        addr += ` (${data.buildingName})`;
+      }
+      if (baseInput) baseInput.value = addr;
+      if (detailInput) detailInput.focus();
+    },
+  }).open();
+}
+
 // 고객 예약 신청 화면: 날짜별 슬롯 실시간 로드 + FormData 제출 (UC-01)
 function initReservationForm() {
   const form = document.getElementById('reservation-form');
@@ -124,6 +149,17 @@ function initReservationForm() {
     if (!selectedTimeInput.value) {
       showToast('희망 예약 시간대를 선택해주세요.');
       return;
+    }
+    const baseAddr = (document.getElementById('address_base')?.value || '').trim();
+    const detailAddr = (document.getElementById('address_detail')?.value || '').trim();
+    if (!baseAddr) {
+      showToast('주소 검색으로 청소할 주소를 입력해주세요.');
+      openAddressSearch();
+      return;
+    }
+    const hiddenAddr = document.getElementById('address');
+    if (hiddenAddr) {
+      hiddenAddr.value = detailAddr ? `${baseAddr} ${detailAddr}` : baseAddr;
     }
     const fd = new FormData(form);
     const res = await fetch('/api/reservations', {
