@@ -282,22 +282,26 @@
 
       <div class="panel-card">
         <div class="panel-title">작업자별 통합 일정표 (불가 일정 관리 및 확정 배정 현황)</div>
-        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px;margin-bottom:14px;padding:12px;background:#f8fafc;border-radius:10px;">
-          <select id="admin-unav-worker" class="form-select">
-            {% for w in workers %}
-            <option value="{{ w.worker_id }}">{{ w.name }} ({{ w.login_id }})</option>
-            {% endfor %}
-          </select>
-          <select id="admin-unav-type" class="form-select" onchange="document.getElementById('admin-unav-times').style.display=this.value==='time'?'flex':'none'">
-            <option value="all">종일 불가</option>
-            <option value="time">시간대 불가</option>
-          </select>
-          <div id="admin-unav-times" style="display:none;gap:6px;">
-            <input id="admin-unav-start" type="time" class="form-input" value="13:00" />
-            <input id="admin-unav-end" type="time" class="form-input" value="17:00" />
+        <div style="display:flex;flex-direction:column;gap:8px;margin-bottom:14px;padding:12px;background:#f8fafc;border-radius:10px;">
+          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px;">
+            <select id="admin-unav-worker" class="form-select">
+              {% for w in workers %}
+              <option value="{{ w.worker_id }}">{{ w.name }} ({{ w.login_id }})</option>
+              {% endfor %}
+            </select>
+            <select id="admin-unav-type" class="form-select" onchange="document.getElementById('admin-unav-times').style.display=this.value==='time'?'flex':'none'">
+              <option value="all">종일 불가</option>
+              <option value="time">시간대 불가</option>
+            </select>
+            <input id="admin-unav-reason" type="text" class="form-input" placeholder="불가 사유 (선택)" />
+            <button type="button" class="btn btn-primary btn-sm" onclick="adminCreateWorkerUnavailable()">불가 일정 추가</button>
           </div>
-          <input id="admin-unav-reason" type="text" class="form-input" placeholder="불가 사유 (선택)" />
-          <button type="button" class="btn btn-primary btn-sm" onclick="adminCreateWorkerUnavailable()">불가 일정 추가</button>
+          <div id="admin-unav-times" style="display:none;align-items:center;gap:8px;flex-wrap:wrap;">
+            <span style="font-size:13px;font-weight:700;color:var(--text-secondary);">불가 시간대:</span>
+            <input id="admin-unav-start" type="time" class="form-input" value="13:00" style="width:auto;min-width:130px;" />
+            <span>~</span>
+            <input id="admin-unav-end" type="time" class="form-input" value="17:00" style="width:auto;min-width:130px;" />
+          </div>
         </div>
         <div id="integrated-schedule" style="font-size:13px;color:var(--text-secondary);">불러오는 중...</div>
       </div>
