@@ -3,7 +3,7 @@ import os
 from datetime import date, datetime
 from flask import Flask, jsonify, redirect, render_template, request, session, url_for
 
-from database import DEFAULT_DB_PATH, close_db, get_db, get_setting
+from database import DEFAULT_DB_PATH, close_db, ensure_migrations, get_db, get_setting
 from init_db import seed_database
 from security import decrypt_phone, encrypt_phone, mask_name, verify_password
 from services.auth import (
@@ -55,9 +55,11 @@ def create_app(test_config: dict | None = None) -> Flask:
     if test_config:
         app.config.update(test_config)
 
-    # DB가 아직 없으면 자동 생성 + 초기 시딩
+    # DB가 아직 없으면 자동 생성 + 초기 시딩, 기존 DB는 안전 마이그레이션
     if not os.path.exists(app.config["DATABASE"]):
         seed_database(app.config["DATABASE"])
+    else:
+        ensure_migrations(app.config["DATABASE"])
 
     app.teardown_appcontext(close_db)
     app.register_blueprint(admin_api_bp)
@@ -81,7 +83,7 @@ def create_app(test_config: dict | None = None) -> Flask:
         rows = db.execute(
             """
             SELECT rv.review_id, rv.rating, rv.content, rv.created_at,
-                   rv.admin_reply, r.customer_name
+                   rv.admin_reply, rv.reply_is_hidden, r.customer_name
             FROM reviews rv
             JOIN reservations r ON r.reservation_number = rv.reservation_number
             WHERE rv.is_hidden = 0
@@ -96,7 +98,7 @@ def create_app(test_config: dict | None = None) -> Flask:
                 "rating": row["rating"],
                 "date": row["created_at"][:10],
                 "content": row["content"],
-                "admin_reply": row["admin_reply"],
+                "admin_reply": None if row["reply_is_hidden"] else row["admin_reply"],
             }
             for row in rows
         ]
@@ -551,7 +553,7 @@ def create_app(test_config: dict | None = None) -> Flask:
     def admin_logout():
         session.pop("admin_id", None)
         session.pop("admin_name", None)
-        return redirect(url_for("admin_login"))
+        return redirect(url_for("staff_login"))
 
     @app.route("/admin")
     @admin_required
@@ -635,8 +637,16 @@ def create_app(test_config: dict | None = None) -> Flask:
                 "is_hidden": bool(row["is_hidden"]),
                 "hidden_reason": row["hidden_reason"],
                 "admin_reply": row["admin_reply"],
+                "reply_is_hidden": bool(row["reply_is_hidden"]),
             }
             for row in rev_rows
+        ]
+
+        review_logs = [
+            dict(l)
+            for l in db.execute(
+                "SELECT * FROM review_action_logs ORDER BY acted_at DESC LIMIT 30"
+            ).fetchall()
         ]
 
         noti_rows = db.execute(
@@ -673,6 +683,7 @@ def create_app(test_config: dict | None = None) -> Flask:
             reservations=reservations,
             workers=workers,
             reviews=reviews,
+            review_logs=review_logs,
             notifications=notifications,
             expenses=expenses,
             notification_mode=noti_mode,
@@ -707,7 +718,7 @@ def create_app(test_config: dict | None = None) -> Flask:
     def worker_logout():
         session.pop("worker_id", None)
         session.pop("worker_name", None)
-        return redirect(url_for("worker_login"))
+        return redirect(url_for("staff_login"))
 
     @app.route("/worker")
     @worker_required
@@ -720,7 +731,8 @@ def create_app(test_config: dict | None = None) -> Flask:
             FROM reservations r
             LEFT JOIN payments p ON p.reservation_number = r.reservation_number
             WHERE r.assigned_worker_id = ? AND r.status IN ('CONFIRMED', 'COMPLETED')
-            ORDER BY r.reserved_date ASC, r.reserved_time ASC
+            ORDER BY CASE WHEN r.status = 'CONFIRMED' THEN 0 ELSE 1 END,
+                     r.reserved_date ASC, r.reserved_time ASC
             """,
             (worker_id,),
         ).fetchall()

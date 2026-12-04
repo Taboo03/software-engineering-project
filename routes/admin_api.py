@@ -675,6 +675,128 @@ def delete_blocked_slot(block_id):
 
 
 # ============================================================
+# 관리자용 작업자 불가 일정 등록 / 수정 / 삭제 (일정 조율 지원)
+# ============================================================
+def _worker_confirmed_conflict(db, worker_id: int, target_date: str, is_all_day: bool, start_time: str | None, end_time: str | None):
+    rows = db.execute(
+        """
+        SELECT reservation_number, reserved_time, address
+        FROM reservations
+        WHERE assigned_worker_id = ? AND reserved_date = ? AND status = 'CONFIRMED'
+        """,
+        (worker_id, target_date),
+    ).fetchall()
+    if not rows:
+        return []
+    if is_all_day:
+        return [dict(r) for r in rows]
+    interval = _get_slot_interval(db, target_date)
+    u_start, u_end = _to_minutes(start_time), _to_minutes(end_time)
+    return [
+        dict(r)
+        for r in rows
+        if _overlaps(u_start, u_end, _to_minutes(r["reserved_time"]), _to_minutes(r["reserved_time"]) + interval)
+    ]
+
+
+@admin_api_bp.route("/unavailable", methods=["POST"])
+@admin_required
+def admin_create_worker_unavailable():
+    data = request.get_json(silent=True) or {}
+    try:
+        worker_id = int(data.get("worker_id", 0))
+    except (TypeError, ValueError):
+        worker_id = 0
+    target_date = (data.get("target_date") or "").strip()
+    is_all_day = bool(data.get("is_all_day", True))
+    start_time = None if is_all_day else (data.get("start_time") or "").strip()
+    end_time = None if is_all_day else (data.get("end_time") or "").strip()
+    reason = (data.get("reason") or "").strip()
+
+    if worker_id <= 0 or not target_date:
+        return jsonify({"ok": False, "error": "작업자와 불가 날짜를 선택해주세요."}), 400
+    if not is_all_day and (not start_time or not end_time or _to_minutes(start_time) >= _to_minutes(end_time)):
+        return jsonify({"ok": False, "error": "시작·종료 시간을 올바르게 입력해주세요."}), 400
+
+    db = get_db()
+    conflicts = _worker_confirmed_conflict(db, worker_id, target_date, is_all_day, start_time, end_time)
+    if conflicts:
+        return (
+            jsonify(
+                {
+                    "ok": False,
+                    "code": "WORKER_SCHEDULE_CONFLICT",
+                    "error": "해당 작업자에게 이미 확정 배정된 예약이 있어 불가 일정을 등록할 수 없습니다.",
+                    "conflicts": conflicts,
+                }
+            ),
+            409,
+        )
+
+    cur = db.execute(
+        """
+        INSERT INTO worker_unavailable_schedules (worker_id, target_date, is_all_day, start_time, end_time, reason)
+        VALUES (?, ?, ?, ?, ?, ?)
+        """,
+        (worker_id, target_date, 1 if is_all_day else 0, start_time, end_time, reason or None),
+    )
+    db.commit()
+    return jsonify({"ok": True, "unavailable_id": cur.lastrowid, "message": "작업자 불가 일정이 등록되었습니다."}), 201
+
+
+@admin_api_bp.route("/unavailable/<int:unavailable_id>", methods=["PUT", "DELETE"])
+@admin_required
+def admin_modify_worker_unavailable(unavailable_id):
+    db = get_db()
+    existing = db.execute(
+        "SELECT * FROM worker_unavailable_schedules WHERE unavailable_id = ?",
+        (unavailable_id,),
+    ).fetchone()
+    if not existing:
+        return jsonify({"ok": False, "error": "불가 일정을 찾을 수 없습니다."}), 404
+
+    if request.method == "DELETE":
+        db.execute("DELETE FROM worker_unavailable_schedules WHERE unavailable_id = ?", (unavailable_id,))
+        db.commit()
+        return jsonify({"ok": True, "message": "작업자 불가 일정이 해제되었습니다."})
+
+    data = request.get_json(silent=True) or {}
+    target_date = (data.get("target_date") or existing["target_date"]).strip()
+    is_all_day = bool(data["is_all_day"]) if "is_all_day" in data else bool(existing["is_all_day"])
+    start_time = None if is_all_day else (data.get("start_time") or existing["start_time"] or "").strip()
+    end_time = None if is_all_day else (data.get("end_time") or existing["end_time"] or "").strip()
+    reason = data.get("reason", existing["reason"])
+
+    if not is_all_day and (not start_time or not end_time or _to_minutes(start_time) >= _to_minutes(end_time)):
+        return jsonify({"ok": False, "error": "시작·종료 시간을 올바르게 입력해주세요."}), 400
+
+    conflicts = _worker_confirmed_conflict(db, existing["worker_id"], target_date, is_all_day, start_time, end_time)
+    if conflicts:
+        return (
+            jsonify(
+                {
+                    "ok": False,
+                    "code": "WORKER_SCHEDULE_CONFLICT",
+                    "error": "해당 시간에 배정된 확정 예약과 충돌하여 수정할 수 없습니다.",
+                    "conflicts": conflicts,
+                }
+            ),
+            409,
+        )
+
+    db.execute(
+        """
+        UPDATE worker_unavailable_schedules
+        SET target_date = ?, is_all_day = ?, start_time = ?, end_time = ?, reason = ?
+        WHERE unavailable_id = ?
+        """,
+        (target_date, 1 if is_all_day else 0, start_time, end_time, reason, unavailable_id),
+    )
+    db.commit()
+    return jsonify({"ok": True, "message": "작업자 불가 일정이 수정되었습니다."})
+
+
+# ============================================================
 # UC-12: 작업자 계정 관리 (등록, 수정, 활성/비활성, 삭제)
 # ============================================================
 @admin_api_bp.route("/workers", methods=["POST"])
@@ -1019,6 +1141,33 @@ def admin_reply_review(review_id):
         {
             "ok": True,
             "message": "관리자 공식 답변이 저장되었습니다." if reply else "관리자 답변이 삭제되었습니다.",
+        }
+    )
+
+
+@admin_api_bp.route("/reviews/<int:review_id>/reply-visibility", methods=["POST"])
+@admin_required
+def admin_toggle_reply_visibility(review_id):
+    """관리자 공식 답변(댓글) 비공개 / 공개 전환 (삭제 없이 숨김 처리)."""
+    data = request.get_json(silent=True) or {}
+    is_hidden = 1 if data.get("is_hidden") else 0
+    db = get_db()
+    rev = db.execute("SELECT * FROM reviews WHERE review_id = ?", (review_id,)).fetchone()
+    if not rev:
+        return jsonify({"ok": False, "error": "리뷰를 찾을 수 없습니다."}), 404
+    if not rev["admin_reply"]:
+        return jsonify({"ok": False, "error": "등록된 관리자 답변이 없습니다."}), 400
+
+    db.execute(
+        "UPDATE reviews SET reply_is_hidden = ? WHERE review_id = ?",
+        (is_hidden, review_id),
+    )
+    db.commit()
+    return jsonify(
+        {
+            "ok": True,
+            "reply_is_hidden": bool(is_hidden),
+            "message": "관리자 답변이 비공개 처리되었습니다." if is_hidden else "관리자 답변이 공개로 전환되었습니다.",
         }
     )
 

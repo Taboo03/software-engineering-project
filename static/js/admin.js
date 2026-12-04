@@ -120,6 +120,15 @@ async function toggleWorkerActive(workerId, nextActive) {
   setTimeout(() => location.reload(), 600);
 }
 
+async function changeWorkerPassword(workerId, name) {
+  const newPassword = prompt(`'${name}' 작업자의 새 비밀번호를 입력하세요 (4자 이상):`);
+  if (newPassword === null) return;
+  if (newPassword.length < 4) return showToast('비밀번호는 4자 이상이어야 합니다.');
+  const { data } = await apiJson(`/api/admin/workers/${workerId}`, 'PUT', { password: newPassword });
+  if (!data.ok) return showToast(data.error);
+  showToast(`'${name}' 작업자의 비밀번호가 변경되었습니다.`);
+}
+
 async function deleteWorker(workerId, name) {
   if (!confirm(`작업자 '${name}' 계정을 삭제할까요? (기존 예약의 담당자 이름은 보존됩니다.)`)) return;
   const { data } = await apiJson(`/api/admin/workers/${workerId}`, 'DELETE');
@@ -271,15 +280,87 @@ async function loadAdminSchedule() {
   const intBox = document.getElementById('integrated-schedule');
   intBox.innerHTML = data.integrated_workers
     .map((w) => {
-      const unav = w.unavailable.length
-        ? w.unavailable.map((u) => (u.is_all_day ? '종일 불가' : `${u.start_time}~${u.end_time} 불가`)).join(', ')
-        : '불가 일정 없음';
+      const unavHtml = w.unavailable.length
+        ? w.unavailable
+            .map((u) => {
+              const timeLabel = u.is_all_day ? '종일 불가' : `${u.start_time}~${u.end_time} 불가`;
+              const reasonLabel = u.reason ? ` (${u.reason})` : '';
+              return (
+                `<span style="display:inline-flex;align-items:center;gap:4px;background:#fef3c7;color:#92400e;padding:3px 8px;border-radius:8px;margin:2px 4px 2px 0;font-size:12px;">` +
+                `${timeLabel}${reasonLabel}` +
+                `<button type="button" style="border:none;background:transparent;color:#1d4ed8;font-weight:700;cursor:pointer;font-size:11px;" onclick="adminEditWorkerUnavailable(${u.unavailable_id}, '${u.target_date}', ${u.is_all_day ? 'true' : 'false'}, '${u.start_time || ''}', '${u.end_time || ''}', '${(u.reason || '').replace(/'/g, '')}')">수정</button>` +
+                `<button type="button" style="border:none;background:transparent;color:#b91c1c;font-weight:700;cursor:pointer;font-size:11px;" onclick="adminDeleteWorkerUnavailable(${u.unavailable_id})">삭제</button>` +
+                `</span>`
+              );
+            })
+            .join('')
+        : '<span style="color:var(--text-muted);">불가 일정 없음</span>';
       const asgn = w.assigned.length
         ? w.assigned.map((a) => `${a.reserved_time} ${a.reservation_number}`).join(', ')
         : '배정 예약 없음';
-      return `<div class="list-row"><div><strong>${w.name}</strong> (${w.is_active ? '활성' : '비활성'})<br>불가: ${unav} / 배정: ${asgn}</div></div>`;
+      return `<div class="list-row"><div style="width:100%;"><strong>${w.name}</strong> (${w.is_active ? '활성' : '비활성'})<div style="margin:4px 0;">불가: ${unavHtml}</div><div>배정: ${asgn}</div></div></div>`;
     })
     .join('');
+}
+
+async function adminCreateWorkerUnavailable() {
+  const worker_id = Number(document.getElementById('admin-unav-worker')?.value || 0);
+  const target_date = document.getElementById('sched-date')?.value;
+  const is_all_day = document.getElementById('admin-unav-type')?.value === 'all';
+  const start_time = document.getElementById('admin-unav-start')?.value;
+  const end_time = document.getElementById('admin-unav-end')?.value;
+  const reason = document.getElementById('admin-unav-reason')?.value || '';
+  const { data } = await apiJson('/api/admin/unavailable', 'POST', {
+    worker_id,
+    target_date,
+    is_all_day,
+    start_time,
+    end_time,
+    reason,
+  });
+  if (!data.ok) return showToast(data.error);
+  showToast(data.message);
+  renderScheduleCalendar();
+  loadAdminSchedule();
+}
+
+async function adminEditWorkerUnavailable(id, curDate, curAllDay, curStart, curEnd, curReason) {
+  const newDate = prompt('변경할 날짜 (YYYY-MM-DD):', curDate);
+  if (newDate === null) return;
+  const timeInput = prompt('종일 불가면 빈칸(또는 "종일"), 시간대 불가면 "HH:MM-HH:MM" 형식으로 입력:', curAllDay ? '종일' : `${curStart}-${curEnd}`);
+  if (timeInput === null) return;
+  const newReason = prompt('불가 사유:', curReason);
+  if (newReason === null) return;
+
+  const trimmed = timeInput.trim();
+  let is_all_day = true;
+  let start_time = null;
+  let end_time = null;
+  if (trimmed && trimmed !== '종일' && trimmed.includes('-')) {
+    is_all_day = false;
+    [start_time, end_time] = trimmed.split('-').map((s) => s.trim());
+  }
+
+  const { data } = await apiJson(`/api/admin/unavailable/${id}`, 'PUT', {
+    target_date: newDate.trim(),
+    is_all_day,
+    start_time,
+    end_time,
+    reason: newReason.trim(),
+  });
+  if (!data.ok) return showToast(data.error);
+  showToast(data.message);
+  renderScheduleCalendar();
+  loadAdminSchedule();
+}
+
+async function adminDeleteWorkerUnavailable(id) {
+  if (!confirm('이 작업자의 불가 일정을 삭제(근무 가능 상태로 복구)할까요?')) return;
+  const { data } = await apiJson(`/api/admin/unavailable/${id}`, 'DELETE');
+  if (!data.ok) return showToast(data.error);
+  showToast(data.message);
+  renderScheduleCalendar();
+  loadAdminSchedule();
 }
 
 async function saveAdminSchedule() {
@@ -381,6 +462,15 @@ async function loadStatistics() {
 async function saveReviewReply(reviewId) {
   const reply = document.getElementById(`reply-input-${reviewId}`).value;
   const { data } = await apiJson(`/api/admin/reviews/${reviewId}/reply`, 'PUT', { admin_reply: reply });
+  if (!data.ok) return showToast(data.error);
+  showToast(data.message);
+  setTimeout(() => location.reload(), 600);
+}
+
+async function toggleReplyVisibility(reviewId, isHidden) {
+  const { data } = await apiJson(`/api/admin/reviews/${reviewId}/reply-visibility`, 'POST', {
+    is_hidden: isHidden,
+  });
   if (!data.ok) return showToast(data.error);
   showToast(data.message);
   setTimeout(() => location.reload(), 600);

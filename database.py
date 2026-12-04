@@ -50,6 +50,23 @@ def init_schema(db_path: Path | None = None):
         conn.close()
 
 
+def ensure_migrations(db_path: Path | None = None):
+    """기존 SQLite DB에 신규 컬럼이 없을 경우 안전하게 자동 추가."""
+    conn = connect_db(db_path)
+    try:
+        cols = {
+            row["name"]
+            for row in conn.execute("PRAGMA table_info(reviews)").fetchall()
+        }
+        if cols and "reply_is_hidden" not in cols:
+            conn.execute(
+                "ALTER TABLE reviews ADD COLUMN reply_is_hidden INTEGER NOT NULL DEFAULT 0"
+            )
+            conn.commit()
+    finally:
+        conn.close()
+
+
 def get_setting(conn: sqlite3.Connection, key: str, default: str = "") -> str:
     row = conn.execute(
         "SELECT setting_value FROM system_settings WHERE setting_key = ?", (key,)

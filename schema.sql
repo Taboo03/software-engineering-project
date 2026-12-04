@@ -137,6 +137,7 @@ CREATE TABLE IF NOT EXISTS reviews (
     created_at TEXT NOT NULL DEFAULT (datetime('now', 'localtime')),
     updated_at TEXT,
     admin_reply TEXT,
+    reply_is_hidden INTEGER NOT NULL DEFAULT 0 CHECK (reply_is_hidden IN (0, 1)),
     reply_updated_at TEXT,
     FOREIGN KEY (reservation_number) REFERENCES reservations(reservation_number) ON DELETE CASCADE
 );

@@ -3,6 +3,7 @@ from datetime import datetime
 from flask import Blueprint, jsonify, request, session
 
 from database import get_db
+from security import hash_password, verify_password
 from services.auth import worker_required
 from services.schedule import _overlaps, _to_minutes
 from services.uploads import save_work_photo
@@ -188,6 +189,58 @@ def update_after_photo(reservation_number):
         )
     db.commit()
     return jsonify({"ok": True, "after_photos": saved_urls, "message": "작업 후 사진이 업데이트되었습니다."})
+
+
+@worker_api_bp.route("/jobs/<reservation_number>/note", methods=["PUT"])
+@worker_required
+def update_work_note(reservation_number):
+    """완료된 작업의 현장 특이사항(work_note) 수정."""
+    db = get_db()
+    worker_id = session["worker_id"]
+    res = db.execute(
+        "SELECT * FROM reservations WHERE reservation_number = ?",
+        (reservation_number,),
+    ).fetchone()
+    if not res:
+        return jsonify({"ok": False, "error": "예약 정보를 찾을 수 없습니다."}), 404
+    if res["assigned_worker_id"] != worker_id:
+        return jsonify({"ok": False, "error": "본인에게 배정된 작업만 수정할 수 있습니다."}), 403
+    if res["status"] != "COMPLETED":
+        return jsonify({"ok": False, "error": "완료된 작업의 특이사항만 수정할 수 있습니다."}), 400
+
+    data = request.get_json(silent=True) or {}
+    work_note = (data.get("work_note") or "").strip()
+    db.execute(
+        "UPDATE reservations SET work_note = ? WHERE reservation_number = ?",
+        (work_note or None, reservation_number),
+    )
+    db.commit()
+    return jsonify({"ok": True, "work_note": work_note, "message": "현장 특이사항이 저장되었습니다."})
+
+
+@worker_api_bp.route("/password", methods=["PUT"])
+@worker_required
+def change_own_password():
+    """작업자 본인 비밀번호 변경."""
+    data = request.get_json(silent=True) or {}
+    current_pw = data.get("current_password") or ""
+    new_pw = data.get("new_password") or ""
+    if len(new_pw) < 4:
+        return jsonify({"ok": False, "error": "새 비밀번호는 4자 이상이어야 합니다."}), 400
+
+    db = get_db()
+    worker = db.execute(
+        "SELECT * FROM workers WHERE worker_id = ?", (session["worker_id"],)
+    ).fetchone()
+    if not worker or not verify_password(worker["password_hash"], current_pw):
+        return jsonify({"ok": False, "error": "현재 비밀번호가 일치하지 않습니다."}), 400
+
+    db.execute(
+        "UPDATE workers SET password_hash = ? WHERE worker_id = ?",
+        (hash_password(new_pw), session["worker_id"]),
+    )
+    db.commit()
+    return jsonify({"ok": True, "message": "비밀번호가 변경되었습니다."})
 
 
 # ============================================================

@@ -8,6 +8,23 @@ function toggleUnavailTimeFields() {
   }
 }
 
+async function changeOwnPassword() {
+  const current_password = prompt('현재 비밀번호를 입력하세요:');
+  if (current_password === null) return;
+  const new_password = prompt('새 비밀번호를 입력하세요 (4자 이상):');
+  if (new_password === null) return;
+  if (new_password.length < 4) return showToast('새 비밀번호는 4자 이상이어야 합니다.');
+
+  const res = await fetch('/api/worker/password', {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ current_password, new_password }),
+  });
+  const data = await res.json();
+  if (!data.ok) return showToast(data.error || '비밀번호 변경에 실패했습니다.');
+  showToast(data.message);
+}
+
 async function createUnavailableSchedule() {
   const target_date = document.getElementById('unavail-date')?.value;
   const is_all_day = document.getElementById('unavail-type')?.value === 'all_day';
@@ -38,6 +55,23 @@ async function deleteUnavailableSchedule(unavailableId) {
 }
 
 document.addEventListener('DOMContentLoaded', () => {
+  // 배정 작업 상태 필터 (전체 / 진행 예정 / 완료)
+  const filterBtns = document.querySelectorAll('[data-job-filter]');
+  const jobCards = document.querySelectorAll('[data-job-card]');
+  filterBtns.forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const target = btn.dataset.jobFilter;
+      filterBtns.forEach((b) => {
+        b.classList.toggle('btn-primary', b === btn);
+        b.classList.toggle('btn-outline', b !== btn);
+      });
+      jobCards.forEach((card) => {
+        const status = card.dataset.jobStatus;
+        card.style.display = target === 'ALL' || status === target ? 'block' : 'none';
+      });
+    });
+  });
+
   // 작업 완료 처리 (작업 후 사진 필수)
   document.querySelectorAll('form[data-complete-form]').forEach((form) => {
     form.addEventListener('submit', async (e) => {
@@ -69,6 +103,23 @@ document.addEventListener('DOMContentLoaded', () => {
       if (!data.ok) return showToast(data.error || '사진 보완에 실패했습니다.');
       showToast(data.message);
       setTimeout(() => location.reload(), 700);
+    });
+  });
+
+  // 완료 후 현장 특이사항 수정
+  document.querySelectorAll('form[data-note-form]').forEach((form) => {
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const resNo = form.dataset.noteForm;
+      const work_note = form.querySelector('input[name="work_note"]')?.value || '';
+      const res = await fetch(`/api/worker/jobs/${encodeURIComponent(resNo)}/note`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ work_note }),
+      });
+      const data = await res.json();
+      if (!data.ok) return showToast(data.error || '특이사항 저장에 실패했습니다.');
+      showToast(data.message);
     });
   });
 });

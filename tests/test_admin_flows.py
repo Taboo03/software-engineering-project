@@ -227,3 +227,59 @@ def test_uc16_review_hide_delete_requires_reason_and_preserves_log(admin_env):
         ("HIDE", "개인정보 노출"),
         ("DELETE", "광고성 도배"),
     ]
+
+
+def test_new_worker_login_after_admin_logout_and_password_change(admin_env):
+    c, _, _ = admin_env
+    # 1. 신규 작업자 생성
+    r = c.post(
+        "/api/admin/workers",
+        json={"name": "신입작업자", "login_id": "new_worker", "password": "init1234"},
+    )
+    assert r.status_code == 201
+    wid = r.get_json()["worker_id"]
+
+    # 2. 관리자가 비밀번호 변경
+    assert c.put(f"/api/admin/workers/{wid}", json={"password": "changed99"}).status_code == 200
+
+    # 3. 관리자 로그아웃 -> 통합 로그인(/login)으로 리다이렉트
+    lo = c.get("/admin/logout")
+    assert lo.status_code == 302
+    assert lo.headers["Location"].endswith("/login")
+
+    # 4. 새 작업자 계정(변경된 비밀번호)으로 통합 로그인 성공 -> /worker 이동
+    li = c.post("/login", data={"login_id": "new_worker", "password": "changed99"})
+    assert li.status_code == 302
+    assert "/worker" in li.headers["Location"]
+
+
+def test_admin_manage_worker_unavailable_and_reply_visibility(admin_env):
+    c, db_file, _ = admin_env
+    conn = connect_db(db_file)
+    w1_id = conn.execute("SELECT worker_id FROM workers WHERE login_id = 'worker1'").fetchone()["worker_id"]
+    rev_id = conn.execute("SELECT review_id FROM reviews WHERE admin_reply IS NOT NULL LIMIT 1").fetchone()["review_id"]
+    conn.close()
+
+    # 1. 관리자 작업자 불가 일정 등록 -> 수정 -> 삭제
+    target_day = (date.today() + timedelta(days=5)).isoformat()
+    created = c.post(
+        "/api/admin/unavailable",
+        json={"worker_id": w1_id, "target_date": target_day, "is_all_day": True, "reason": "관리자 조정"},
+    )
+    assert created.status_code == 201
+    uid = created.get_json()["unavailable_id"]
+
+    updated = c.put(
+        f"/api/admin/unavailable/{uid}",
+        json={"target_date": target_day, "is_all_day": False, "start_time": "13:00", "end_time": "17:00", "reason": "오후 휴무"},
+    )
+    assert updated.status_code == 200
+    assert c.delete(f"/api/admin/unavailable/{uid}").status_code == 200
+
+    # 2. 관리자 답변 비공개 전환 -> 메인화면 미노출 -> 다시 공개 전환
+    hide = c.post(f"/api/admin/reviews/{rev_id}/reply-visibility", json={"is_hidden": True})
+    assert hide.status_code == 200
+    assert hide.get_json()["reply_is_hidden"] is True
+    show = c.post(f"/api/admin/reviews/{rev_id}/reply-visibility", json={"is_hidden": False})
+    assert show.status_code == 200
+    assert show.get_json()["reply_is_hidden"] is False

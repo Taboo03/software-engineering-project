@@ -99,6 +99,28 @@ def test_uc18_uc19_job_detail_and_complete_requires_after_photo(worker_env):
     )
     assert reup.status_code == 200
 
+    # 7. 완료 후 현장 특이사항 수정 -> 200 성공 및 DB 반영 확인
+    note_upd = c.put(
+        f"/api/worker/jobs/{my_job}/note",
+        json={"work_note": "배수구 트랩까지 추가 세척 완료"},
+    )
+    assert note_upd.status_code == 200
+    conn = connect_db(db_file)
+    assert (
+        conn.execute(
+            "SELECT work_note FROM reservations WHERE reservation_number = ?", (my_job,)
+        ).fetchone()["work_note"]
+        == "배수구 트랩까지 추가 세척 완료"
+    )
+    conn.close()
+
+    # 8. 작업자 본인 비밀번호 변경 성공
+    pw_ok = c.put(
+        "/api/worker/password",
+        json={"current_password": "worker1234", "new_password": "newpass5678"},
+    )
+    assert pw_ok.status_code == 200
+
 
 def test_uc22_unavailable_schedule_blocks_confirmed_conflict_and_updates_capacity(worker_env):
     c, _, _ = worker_env

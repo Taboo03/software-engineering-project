@@ -2,13 +2,17 @@
 {% block title %}작업자 전용 페이지 - 화장실청소하는청년{% endblock %}
 
 {% block body %}
+{% set confirmed_jobs = assigned | selectattr("status", "equalto", "CONFIRMED") | list %}
+{% set completed_jobs = assigned | selectattr("status", "equalto", "COMPLETED") | list %}
+
 <div class="worker-shell">
   <header class="worker-header">
     <div>
       <h1 class="worker-title">작업자 전용 페이지</h1>
       <p style="font-size:13px;color:var(--text-secondary);">{{ worker_name }} 작업자님 · 로그인됨</p>
     </div>
-    <div style="display:flex;align-items:center;gap:8px;">
+    <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+      <button type="button" class="btn btn-outline btn-sm" onclick="changeOwnPassword()">비밀번호 변경</button>
       <a href="{{ url_for('customer_home') }}" class="btn btn-outline btn-sm">메인</a>
       <a href="{{ url_for('worker_logout') }}" class="btn btn-danger-soft btn-sm">로그아웃</a>
     </div>
@@ -21,58 +25,89 @@
 
   <!-- 탭 1: 배정된 청소 일정 (UC-18, UC-19) -->
   <section id="worker-jobs" class="worker-tab-panel" style="display:block;">
-    <p class="worker-sub">본인에게 배정된 청소 일정 ({{ assigned|length }}건)</p>
+    <!-- 일정 요약 & 상태 필터 -->
+    <div style="display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin-bottom:14px;">
+      <div class="kpi-card" style="padding:14px 16px;">
+        <div class="kpi-label" style="margin-bottom:4px;">진행 예정 (확정)</div>
+        <div class="kpi-value" style="font-size:22px;color:var(--primary);">{{ confirmed_jobs|length }}건</div>
+      </div>
+      <div class="kpi-card" style="padding:14px 16px;">
+        <div class="kpi-label" style="margin-bottom:4px;">작업 완료</div>
+        <div class="kpi-value" style="font-size:22px;color:var(--green-text);">{{ completed_jobs|length }}건</div>
+      </div>
+    </div>
+
+    <div style="display:flex;gap:6px;margin-bottom:16px;">
+      <button type="button" class="btn btn-primary btn-sm" data-job-filter="ALL">전체 ({{ assigned|length }})</button>
+      <button type="button" class="btn btn-outline btn-sm" data-job-filter="CONFIRMED">진행 예정 ({{ confirmed_jobs|length }})</button>
+      <button type="button" class="btn btn-outline btn-sm" data-job-filter="COMPLETED">완료 ({{ completed_jobs|length }})</button>
+    </div>
+
     {% if not assigned %}
     <div class="panel-card" style="text-align:center;color:var(--text-secondary);padding:32px 16px;">
       배정된 작업이 없습니다.
     </div>
     {% endif %}
+
     {% for r in assigned %}
-    <article class="job-card" data-job-card="{{ r.reservation_number }}">
+    <article class="job-card" data-job-card="{{ r.reservation_number }}" data-job-status="{{ r.status }}">
       <div class="job-top">
         <span class="job-time">{{ r.reserved_date }} {{ r.reserved_time }}</span>
         <span class="badge {% if r.status == 'CONFIRMED' %}badge-confirmed{% else %}badge-completed{% endif %}">
-          {{ r.status_label }}
+          {{ "진행 예정" if r.status == 'CONFIRMED' else "작업 완료" }}
         </span>
       </div>
-      <p class="job-meta">{{ r.address }} · 화장실 {{ r.bathroom_count }}개 ({{ r.reservation_number }})</p>
+      <p class="job-meta" style="margin-bottom:8px;">
+        <strong>{{ r.address }}</strong><br />
+        화장실 {{ r.bathroom_count }}개 · 예약번호 {{ r.reservation_number }}
+      </p>
       <p style="font-size:13px;color:var(--text-secondary);background:#f8fafc;padding:10px 12px;border-radius:10px;margin-bottom:12px;">
-        <strong>요청사항:</strong> {{ r.customer_request or "없음" }}
+        <strong>고객 요청:</strong> {{ r.customer_request or "없음" }}
       </p>
 
       {% if r.before_photos %}
-      <div style="margin-bottom:12px;">
-        <div style="font-size:12px;font-weight:700;color:var(--text-secondary);margin-bottom:6px;">고객 첨부 작업 전 사진</div>
-        <img src="{{ r.before_photos[0] }}" alt="작업 전 사진" style="width:100%;max-height:200px;object-fit:cover;border-radius:10px;border:1px solid var(--border);" />
-      </div>
+      <details {% if r.status == 'CONFIRMED' %}open{% endif %} style="margin-bottom:12px;">
+        <summary style="font-size:12px;font-weight:700;color:var(--text-secondary);cursor:pointer;margin-bottom:6px;">
+          고객 첨부 작업 전 사진 보기
+        </summary>
+        <img src="{{ r.before_photos[0] }}" alt="작업 전 사진" style="width:100%;max-height:190px;object-fit:cover;border-radius:10px;border:1px solid var(--border);margin-top:6px;" />
+      </details>
       {% endif %}
 
       <hr class="job-divider" />
 
       {% if r.status == 'CONFIRMED' %}
       <form data-complete-form="{{ r.reservation_number }}" enctype="multipart/form-data">
-        <label class="upload-box" style="display:block;margin-bottom:14px;">
+        <label class="upload-box" style="display:block;margin-bottom:12px;padding:18px 12px;">
           <input type="file" name="after_photos" accept="image/*" multiple style="display:none;" data-preview="after-preview-{{ loop.index }}" />
-          <div style="font-size:22px;margin-bottom:4px;">📷</div>
-          <div style="font-weight:700;color:var(--text-secondary);">작업 후 사진 등록 (필수)</div>
+          <div style="font-size:20px;margin-bottom:4px;">📷</div>
+          <div style="font-weight:700;font-size:14px;color:var(--text-secondary);">작업 후 사진 등록 (필수)</div>
           <img id="after-preview-{{ loop.index }}" class="preview-img" alt="작업 후 사진 미리보기" />
         </label>
-        <div class="form-group" style="margin-bottom:14px;">
+        <div class="form-group" style="margin-bottom:12px;">
           <input type="text" name="work_note" class="form-input" placeholder="현장 특이사항 입력 (선택)" />
         </div>
         <button type="submit" class="btn btn-primary btn-full">작업 완료 처리</button>
       </form>
       {% else %}
-      <div style="margin-bottom:10px;">
-        <div style="font-size:12px;font-weight:700;color:var(--green-text);margin-bottom:6px;">✓ 작업 완료 · 등록된 작업 후 사진</div>
-        {% if r.after_photos %}
-        <img src="{{ r.after_photos[0] }}" alt="작업 후 사진" style="width:100%;max-height:200px;object-fit:cover;border-radius:10px;border:1px solid #bfdbfe;margin-bottom:10px;" />
-        {% endif %}
-        <form data-reupload-form="{{ r.reservation_number }}" enctype="multipart/form-data" style="display:flex;gap:8px;align-items:center;">
-          <input type="file" name="after_photos" accept="image/*" class="form-input" style="font-size:12px;padding:7px;" />
-          <button type="submit" class="btn btn-outline btn-sm" style="white-space:nowrap;">사진 보완</button>
-        </form>
-      </div>
+      <details>
+        <summary style="font-size:13px;font-weight:700;color:var(--green-text);cursor:pointer;">
+          ✓ 작업 완료 · 사진 보완 및 특이사항 수정 열기
+        </summary>
+        <div style="margin-top:12px;display:flex;flex-direction:column;gap:12px;">
+          {% if r.after_photos %}
+          <img src="{{ r.after_photos[0] }}" alt="작업 후 사진" style="width:100%;max-height:190px;object-fit:cover;border-radius:10px;border:1px solid #bfdbfe;" />
+          {% endif %}
+          <form data-reupload-form="{{ r.reservation_number }}" enctype="multipart/form-data" style="display:flex;gap:8px;align-items:center;">
+            <input type="file" name="after_photos" accept="image/*" class="form-input" style="font-size:12px;padding:7px;" />
+            <button type="submit" class="btn btn-outline btn-sm" style="white-space:nowrap;">사진 보완</button>
+          </form>
+          <form data-note-form="{{ r.reservation_number }}" style="display:flex;gap:8px;align-items:center;">
+            <input type="text" name="work_note" class="form-input" style="font-size:13px;padding:8px 10px;" placeholder="현장 특이사항 입력" value="{{ r.work_note or '' }}" />
+            <button type="submit" class="btn btn-primary btn-sm" style="white-space:nowrap;">특이사항 저장</button>
+          </form>
+        </div>
+      </details>
       {% endif %}
     </article>
     {% endfor %}
