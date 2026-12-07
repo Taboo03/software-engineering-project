@@ -6,7 +6,8 @@ from werkzeug.datastructures import FileStorage
 from database import BASE_DIR
 
 UPLOAD_DIR = BASE_DIR / "static" / "uploads"
-ALLOWED_EXTENSIONS = {".jpg", ".jpeg", ".png", ".webp", ".gif", ".svg"}
+# SVG는 스크립트를 포함할 수 있어 업로드 허용 목록에서 제외 (저장형 XSS 방지)
+ALLOWED_EXTENSIONS = {".jpg", ".jpeg", ".png", ".webp", ".gif"}
 
 
 def save_work_photo(file_obj: FileStorage, reservation_number: str, photo_type: str) -> str:
