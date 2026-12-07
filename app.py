@@ -52,8 +52,15 @@ def create_app(test_config: dict | None = None) -> Flask:
     app.config["DATABASE"] = str(DEFAULT_DB_PATH)
     app.config["MAX_CONTENT_LENGTH"] = 16 * 1024 * 1024  # 16MB 업로드 제한
 
+    # 인증번호 화면 안내(모의 SMS 시연용): 환경변수 SHOW_DEMO_AUTH_CODE=1 또는 테스트 모드에서만 활성화
+    app.config["SHOW_DEMO_AUTH_CODE"] = os.environ.get(
+        "SHOW_DEMO_AUTH_CODE", "0"
+    ).lower() in ("1", "true", "yes")
+
     if test_config:
         app.config.update(test_config)
+        if app.config.get("TESTING") and "SHOW_DEMO_AUTH_CODE" not in test_config:
+            app.config["SHOW_DEMO_AUTH_CODE"] = True
 
     # DB가 아직 없으면 자동 생성 + 초기 시딩, 기존 DB는 안전 마이그레이션
     if not os.path.exists(app.config["DATABASE"]):

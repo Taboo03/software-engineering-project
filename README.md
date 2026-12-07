@@ -73,6 +73,8 @@ python init_db.py --reset
 python app.py
 ```
 
+> **인증번호 화면 안내(시연용)**: 실제 SMS 연동 전이라 인증번호를 화면에 띄워야 시연이 가능합니다. 이 안내는 보안상 기본 비활성화되어 있으므로, 시연 환경에서만 환경변수 `SHOW_DEMO_AUTH_CODE=1`을 설정하세요. (PythonAnywhere: WSGI 파일에서 `os.environ["SHOW_DEMO_AUTH_CODE"] = "1"`) 운영 환경에서는 `FLASK_SECRET_KEY`, `APP_ENC_KEY`도 반드시 별도 값으로 지정하세요.
+
 ### 3. 자동화 테스트 실행
 ```bash
 pytest -v
