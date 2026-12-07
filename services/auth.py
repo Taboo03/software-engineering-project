@@ -1,9 +1,10 @@
 """인증 및 권한 제어 서비스 (관리자, 작업자, 비회원 휴대전화 30분 세션)."""
+import hmac
 import secrets
 import uuid
 from datetime import datetime, timedelta
 from functools import wraps
-from flask import jsonify, redirect, request, session, url_for
+from flask import current_app, jsonify, redirect, request, session, url_for
 
 from database import get_db
 from security import (
@@ -138,14 +139,17 @@ def request_phone_code(phone_raw: str) -> tuple[dict, int]:
     )
     db.commit()
 
-    return {
+    result = {
         "ok": True,
         "session_id": session_id,
         "phone": phone,
         "code_expires_at": expires_at,
-        "demo_code": code,
         "message": "인증번호가 발송되었습니다. (3분 이내 입력)",
-    }, 200
+    }
+    # 시연/테스트 환경에서만 인증번호를 응답에 포함 (운영 환경 노출 시 누구나 타인 번호로 인증 가능)
+    if current_app.config.get("SHOW_DEMO_AUTH_CODE"):
+        result["demo_code"] = code
+    return result, 200
 
 
 def verify_phone_code(session_id: str, code: str) -> tuple[dict, int]:
@@ -166,7 +170,7 @@ def verify_phone_code(session_id: str, code: str) -> tuple[dict, int]:
         return {"ok": False, "error": "인증번호 유효시간(3분)이 만료되었습니다. 재전송해주세요."}, 400
 
     expected_hash = hash_auth_code(code.strip(), session_id)
-    if expected_hash != row["auth_code_hash"]:
+    if not hmac.compare_digest(expected_hash, row["auth_code_hash"]):
         return {"ok": False, "error": "인증번호가 일치하지 않습니다."}, 400
 
     session_expires_at = (now + timedelta(minutes=SESSION_TTL_MINUTES)).strftime(
