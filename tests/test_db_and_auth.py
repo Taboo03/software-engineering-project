@@ -117,3 +117,24 @@ def test_customer_phone_auth_and_isolation(client):
     assert "목포대 인근 원룸 302호" in res_page
     assert "남악로 45" not in res_page
     assert "하당로 88" not in res_page
+
+
+def test_demo_code_hidden_unless_enabled(tmp_path):
+    app = create_app(
+        {"TESTING": True, "DATABASE": str(tmp_path / "t.db"), "SHOW_DEMO_AUTH_CODE": False}
+    )
+    client = app.test_client()
+    res = client.post("/api/auth/request-code", json={"phone": "010-9999-8888"})
+    assert res.status_code == 200
+    assert "demo_code" not in res.get_json()
+
+
+def test_svg_upload_rejected():
+    import io
+    import pytest
+    from werkzeug.datastructures import FileStorage
+    from services.uploads import save_work_photo
+
+    svg = FileStorage(stream=io.BytesIO(b"<svg onload='alert(1)'/>"), filename="x.svg")
+    with pytest.raises(ValueError):
+        save_work_photo(svg, "R-TEST", "BEFORE")
