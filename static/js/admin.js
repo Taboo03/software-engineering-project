@@ -1,3 +1,13 @@
+// 사용자 입력값을 innerHTML에 넣기 전 HTML 이스케이프 (저장형 XSS 방지)
+function esc(value) {
+  return String(value ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
 /* 관리자 대시보드 실기능 JS (UC-09 ~ UC-16, UC-21) */
 let currentResNo = null;
 
@@ -55,15 +65,15 @@ async function openReservationModal(resNo) {
   const panel = document.getElementById('res-detail-panel');
   document.getElementById('rd-title').textContent = `예약 상세 · ${r.reservation_number} (${r.status})`;
   document.getElementById('rd-meta').innerHTML =
-    `<strong>${r.customer_name}</strong> (${r.phone}) · ${r.address} · 화장실 ${r.bathroom_count}개<br>` +
-    `요청사항: ${r.customer_request || '없음'} / 작업 특이사항: ${r.work_note || '없음'}`;
+    `<strong>${esc(r.customer_name)}</strong> (${esc(r.phone)}) · ${esc(r.address)} · 화장실 ${esc(r.bathroom_count)}개<br>` +
+    `요청사항: ${esc(r.customer_request || '없음')} / 작업 특이사항: ${esc(r.work_note || '없음')}`;
 
   const photoBox = document.getElementById('rd-photos');
   const beforeHtml = r.before_photos.length
-    ? `<img src="${r.before_photos[0]}" style="width:100%;border-radius:10px;border:1px solid var(--border);" alt="작업 전" />`
+    ? `<img src="${esc(r.before_photos[0])}" style="width:100%;border-radius:10px;border:1px solid var(--border);" alt="작업 전" />`
     : `<div style="padding:20px;background:#f8fafc;border-radius:10px;text-align:center;">작업 전 사진 없음</div>`;
   const afterHtml = r.after_photos.length
-    ? `<img src="${r.after_photos[0]}" style="width:100%;border-radius:10px;border:1px solid #bfdbfe;" alt="작업 후" />`
+    ? `<img src="${esc(r.after_photos[0])}" style="width:100%;border-radius:10px;border:1px solid #bfdbfe;" alt="작업 후" />`
     : `<div style="padding:20px;background:#f8fafc;border-radius:10px;text-align:center;">작업 후 사진 없음</div>`;
   photoBox.innerHTML = beforeHtml + afterHtml;
 
@@ -304,7 +314,7 @@ async function loadAdminSchedule() {
     blockBox.innerHTML = data.blocks
       .map(
         (b) =>
-          `<div class="list-row"><span><strong>${b.start_time} ~ ${b.end_time}</strong> (${b.reason || '사유 없음'})</span>` +
+          `<div class="list-row"><span><strong>${b.start_time} ~ ${b.end_time}</strong> (${esc(b.reason || '사유 없음')})</span>` +
           `<button class="btn btn-danger-soft btn-sm" onclick="deleteBlockedSlot(${b.block_id})">해제</button></div>`
       )
       .join('');
@@ -317,11 +327,11 @@ async function loadAdminSchedule() {
         ? w.unavailable
             .map((u) => {
               const timeLabel = u.is_all_day ? '종일 불가' : `${u.start_time}~${u.end_time} 불가`;
-              const reasonLabel = u.reason ? ` (${u.reason})` : '';
+              const reasonLabel = u.reason ? ` (${esc(u.reason)})` : '';
               return (
                 `<span style="display:inline-flex;align-items:center;gap:4px;background:#fef3c7;color:#92400e;padding:3px 8px;border-radius:8px;margin:2px 4px 2px 0;font-size:12px;">` +
                 `${timeLabel}${reasonLabel}` +
-                `<button type="button" style="border:none;background:transparent;color:#1d4ed8;font-weight:700;cursor:pointer;font-size:11px;" onclick="adminEditWorkerUnavailable(${u.unavailable_id}, '${u.target_date}', ${u.is_all_day ? 'true' : 'false'}, '${u.start_time || ''}', '${u.end_time || ''}', '${(u.reason || '').replace(/'/g, '')}')">수정</button>` +
+                `<button type="button" style="border:none;background:transparent;color:#1d4ed8;font-weight:700;cursor:pointer;font-size:11px;" onclick="adminEditWorkerUnavailable(${u.unavailable_id}, '${u.target_date}', ${u.is_all_day ? 'true' : 'false'}, '${u.start_time || ''}', '${u.end_time || ''}', '${esc((u.reason || '').replace(/['\\]/g, ''))}')">수정</button>` +
                 `<button type="button" style="border:none;background:transparent;color:#b91c1c;font-weight:700;cursor:pointer;font-size:11px;" onclick="adminDeleteWorkerUnavailable(${u.unavailable_id})">삭제</button>` +
                 `</span>`
               );
@@ -331,7 +341,7 @@ async function loadAdminSchedule() {
       const asgn = w.assigned.length
         ? w.assigned.map((a) => `${a.reserved_time} ${a.reservation_number}`).join(', ')
         : '배정 예약 없음';
-      return `<div class="list-row"><div style="width:100%;"><strong>${w.name}</strong> (${w.is_active ? '활성' : '비활성'})<div style="margin:4px 0;">불가: ${unavHtml}</div><div>배정: ${asgn}</div></div></div>`;
+      return `<div class="list-row"><div style="width:100%;"><strong>${esc(w.name)}</strong> (${w.is_active ? '활성' : '비활성'})<div style="margin:4px 0;">불가: ${unavHtml}</div><div>배정: ${asgn}</div></div></div>`;
     })
     .join('');
 }
