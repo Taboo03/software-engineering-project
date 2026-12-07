@@ -32,10 +32,10 @@
 
 ## 기술 스택
 
-- **Backend**: Python 3.10+, Flask 3.x, SQLite (WAL 모드, `BEGIN IMMEDIATE` 트랜잭션 동시성 제어)
+- **Backend**: Python 3.10+, Flask 3.x, SQLite (`BEGIN IMMEDIATE` 트랜잭션 동시성 제어, NFS 호환 `DELETE` 저널 모드)
 - **Frontend**: HTML5, CSS3 (PC·모바일 반응형, 한국어 UI), Vanilla JavaScript, 카카오 우편번호 API
-- **Security**: Werkzeug 비밀번호 단방향 해시, 인증번호 HMAC-SHA256 해시, 휴대전화 번호 대칭 암호화 + 검색용 해시
-- **Testing**: `pytest` (19개 자동화 테스트 스위트)
+- **Security**: Werkzeug 비밀번호 단방향 해시, 인증번호 HMAC-SHA256 상수 시간 비교, 휴대전화 번호 대칭 암호화 + 검색용 해시, SVG 업로드 차단 및 XSS 이스케이프
+- **Testing**: `pytest` (21개 자동화 테스트 스위트)
 
 ---
 
@@ -114,7 +114,7 @@ pytest -v
 │   └── uploads.py             # 작업 전/후 사진 확장자 검증 및 저장
 ├── templates/                 # 고객·관리자·작업자·통합 로그인 HTML 템플릿
 ├── static/                    # 공통 CSS, 고객/관리자/작업자 JS, 업로드 이미지
-├── tests/                     # pytest 자동화 테스트 (19개 테스트 케이스)
+├── tests/                     # pytest 자동화 테스트 (21개 테스트 케이스)
 └── docs/                      # 설계 PDF 및 최종 제출 산출물 문서
 ```
 
