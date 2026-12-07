@@ -127,3 +127,87 @@ pytest -v
 - [설계 변경 및 오류·수정 이력](docs/CHANGE_AND_ISSUE_LOG.md)
 - [시연 영상 촬영 순서](docs/DEMO_SCRIPT.md)
 - [포트폴리오 작성용 기술 문서](docs/PORTFOLIO_TECH_DOC.md)
+
+---
+
+## 보안 수정 내역 (PR #1, 2026-12-07)
+
+보안 점검에서 발견된 문제 3가지와 보완 사항 1가지를 수정했습니다. 수정 후 `pytest` 21개(회귀 테스트 2개 추가)가 모두 통과합니다.
+
+### 1. 관리자 화면 저장형 XSS 차단 — `static/js/admin.js`
+
+- **문제**: 고객이 입력한 이름·주소·요청사항이 관리자 예약 상세 화면에 `innerHTML`로 그대로 삽입되었습니다. 요청사항에 `<img src=x onerror=...>` 같은 값을 넣으면, 관리자가 예약을 여는 순간 관리자 권한으로 스크립트가 실행될 수 있었습니다.
+- **수정**: 파일 맨 위에 HTML 이스케이프 함수 `esc()`를 추가하고, 사용자 입력값을 화면에 넣기 전에 항상 `esc()`를 거치도록 했습니다.
+
+```js
+// 추가된 함수: <, >, &, ", ' 를 HTML 엔티티로 바꿔 태그로 해석되지 않게 함
+function esc(value) {
+  return String(value ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+// 수정 전
+`<strong>${r.customer_name}</strong> ... 요청사항: ${r.customer_request || '없음'}`
+// 수정 후
+`<strong>${esc(r.customer_name)}</strong> ... 요청사항: ${esc(r.customer_request || '없음')}`
+```
+
+- **적용 위치**: 예약 상세(고객명·전화번호·주소·화장실 수·요청사항·작업 특이사항·사진 경로), 수동 차단 사유, 작업자 불가 일정 사유(수정 버튼의 `onclick` 인자 포함), 작업자 이름.
+
+### 2. SVG 업로드 차단 — `services/uploads.py`
+
+- **문제**: SVG 파일은 내부에 `<script>`나 `onload` 같은 스크립트를 넣을 수 있습니다. 업로드된 파일이 같은 도메인의 `/static/uploads/`에서 그대로 열리기 때문에 1번과 같은 XSS 경로가 될 수 있었습니다. (오류 문구에도 SVG가 빠져 있어 의도치 않게 허용된 상태였습니다.)
+- **수정**: 허용 확장자 목록에서 `.svg`를 제거했습니다.
+
+```python
+# 수정 전
+ALLOWED_EXTENSIONS = {".jpg", ".jpeg", ".png", ".webp", ".gif", ".svg"}
+# 수정 후
+ALLOWED_EXTENSIONS = {".jpg", ".jpeg", ".png", ".webp", ".gif"}
+```
+
+### 3. 인증번호 응답 노출 제어 — `services/auth.py`, `app.py`
+
+- **문제**: 인증번호 요청 API(`/api/auth/request-code`)가 실제 인증번호(`demo_code`)를 항상 응답에 담아 보냈습니다. 누구나 남의 휴대전화 번호로 인증을 통과해 그 번호의 예약을 조회·취소할 수 있었습니다.
+- **수정**: `SHOW_DEMO_AUTH_CODE` 설정이 켜져 있을 때만 `demo_code`를 응답에 포함합니다. 기본값은 꺼짐이고, 테스트(`TESTING=True`)에서는 자동으로 켜집니다.
+
+```python
+# app.py: 환경변수로 설정 (기본 비활성화)
+app.config["SHOW_DEMO_AUTH_CODE"] = os.environ.get(
+    "SHOW_DEMO_AUTH_CODE", "0"
+).lower() in ("1", "true", "yes")
+
+# services/auth.py: 설정이 켜진 경우에만 응답에 인증번호 포함
+if current_app.config.get("SHOW_DEMO_AUTH_CODE"):
+    result["demo_code"] = code
+```
+
+- **시연 시 주의**: 실제 SMS 연동 전이므로, 시연 환경(PythonAnywhere)에서는 WSGI 파일에 `os.environ["SHOW_DEMO_AUTH_CODE"] = "1"`을 추가하고 Reload 해야 화면에 인증번호가 표시됩니다.
+
+### 4. 인증번호 비교 방식 보완 — `services/auth.py`
+
+- **수정**: 인증번호 해시 비교를 `!=`에서 `hmac.compare_digest()`로 바꿨습니다. 일반 문자열 비교는 앞에서부터 다른 글자를 만나는 순간 멈추므로, 응답 시간 차이로 값을 추측하는 타이밍 공격에 쓰일 수 있습니다. `compare_digest()`는 항상 같은 시간이 걸립니다.
+
+```python
+# 수정 전
+if expected_hash != row["auth_code_hash"]:
+# 수정 후
+if not hmac.compare_digest(expected_hash, row["auth_code_hash"]):
+```
+
+### 추가된 테스트 — `tests/test_db_and_auth.py`
+
+| 테스트 | 검증 내용 |
+| --- | --- |
+| `test_demo_code_hidden_unless_enabled` | 설정을 끄면 인증번호 요청 응답에 `demo_code`가 없어야 함 |
+| `test_svg_upload_rejected` | `.svg` 파일 업로드 시 `ValueError`로 거부되어야 함 |
+
+### 남은 개선 과제
+
+- 인증번호 입력 실패 횟수 제한 (현재 3분 안에는 무제한 시도 가능)
+- 운영 환경에서 `FLASK_SECRET_KEY`, `APP_ENC_KEY`를 코드 기본값이 아닌 별도 값으로 지정
+- 실제 SMS 연동 후 `SHOW_DEMO_AUTH_CODE` 비활성화
