@@ -68,7 +68,7 @@
             {% if r.status == 'COMPLETED' %}
               <a href="{{ url_for('customer_results') }}" class="btn btn-primary btn-sm">결과·리뷰 보기</a>
             {% elif r.status in ['PENDING', 'CONFIRMED'] %}
-              <button type="button" class="btn btn-danger-soft btn-sm" data-cancel-reservation="{{ r.reservation_number }}">예약 취소</button>
+              <button type="button" class="btn btn-danger-soft btn-sm" data-cancel-reservation="{{ r.reservation_number }}" data-cancel-status="{{ r.status }}">예약 취소</button>
             {% endif %}
           </div>
         </div>

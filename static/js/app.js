@@ -200,7 +200,12 @@ function initCustomerCancelButtons() {
   document.querySelectorAll('[data-cancel-reservation]').forEach((btn) => {
     btn.addEventListener('click', async () => {
       const resNo = btn.dataset.cancelReservation;
-      if (!confirm(`예약(${resNo})을 정말 취소하시겠습니까?`)) return;
+      const status = btn.dataset.cancelStatus || '';
+      const confirmMsg =
+        status === 'CONFIRMED'
+          ? `확정된 예약(${resNo})을 정말 취소하시겠습니까?\n\n※ 예약 확정 후 취소 시 방문 일정에 따라 취소 수수료가 발생할 수 있으며, 결제 완료 건은 '환불 대기' 상태로 전환됩니다.`
+          : `예약(${resNo})을 정말 취소하시겠습니까?`;
+      if (!confirm(confirmMsg)) return;
       const res = await fetch(`/api/reservations/${encodeURIComponent(resNo)}/cancel`, {
         method: 'POST',
       });
