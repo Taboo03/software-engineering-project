@@ -55,22 +55,60 @@ async function deleteUnavailableSchedule(unavailableId) {
 }
 
 document.addEventListener('DOMContentLoaded', () => {
-  // 배정 작업 상태 필터 (전체 / 진행 예정 / 완료)
+  // 배정 작업 통합 필터 (상태 + 날짜 + 주소/예약번호 검색)
   const filterBtns = document.querySelectorAll('[data-job-filter]');
   const jobCards = document.querySelectorAll('[data-job-card]');
+  const dateFilter = document.getElementById('worker-filter-date');
+  const queryFilter = document.getElementById('worker-filter-query');
+  const resetBtn = document.getElementById('worker-filter-reset');
+  const emptyBox = document.getElementById('worker-empty-box');
+  let activeStatus = 'ALL';
+
+  function applyWorkerJobFilters() {
+    const dateVal = (dateFilter?.value || '').trim();
+    const query = (queryFilter?.value || '').trim().toLowerCase();
+    let visible = 0;
+
+    jobCards.forEach((card) => {
+      const matchStatus = activeStatus === 'ALL' || card.dataset.jobStatus === activeStatus;
+      const matchDate = !dateVal || card.dataset.jobDate === dateVal;
+      const matchQuery = !query || (card.dataset.jobSearch || '').toLowerCase().includes(query);
+      const show = matchStatus && matchDate && matchQuery;
+      card.style.display = show ? 'block' : 'none';
+      if (show) visible += 1;
+    });
+
+    if (emptyBox && jobCards.length > 0) {
+      emptyBox.style.display = visible === 0 ? 'block' : 'none';
+    }
+  }
+
   filterBtns.forEach((btn) => {
     btn.addEventListener('click', () => {
-      const target = btn.dataset.jobFilter;
+      activeStatus = btn.dataset.jobFilter;
       filterBtns.forEach((b) => {
         b.classList.toggle('btn-primary', b === btn);
         b.classList.toggle('btn-outline', b !== btn);
       });
-      jobCards.forEach((card) => {
-        const status = card.dataset.jobStatus;
-        card.style.display = target === 'ALL' || status === target ? 'block' : 'none';
-      });
+      applyWorkerJobFilters();
     });
   });
+
+  if (dateFilter) dateFilter.addEventListener('change', applyWorkerJobFilters);
+  if (queryFilter) queryFilter.addEventListener('input', applyWorkerJobFilters);
+  if (resetBtn) {
+    resetBtn.addEventListener('click', () => {
+      activeStatus = 'ALL';
+      if (dateFilter) dateFilter.value = '';
+      if (queryFilter) queryFilter.value = '';
+      filterBtns.forEach((b) => {
+        const isAll = b.dataset.jobFilter === 'ALL';
+        b.classList.toggle('btn-primary', isAll);
+        b.classList.toggle('btn-outline', !isAll);
+      });
+      applyWorkerJobFilters();
+    });
+  }
 
   // 작업 완료 처리 (작업 후 사진 필수)
   document.querySelectorAll('form[data-complete-form]').forEach((form) => {

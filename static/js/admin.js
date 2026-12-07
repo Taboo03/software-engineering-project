@@ -12,6 +12,39 @@ async function apiJson(url, method = 'GET', body = null) {
   return { status: res.status, data };
 }
 
+// 0. 관리자 예약 검색·필터링
+function filterAdminReservations() {
+  const status = document.getElementById('res-filter-status')?.value || 'ALL';
+  const dateVal = (document.getElementById('res-filter-date')?.value || '').trim();
+  const query = (document.getElementById('res-filter-query')?.value || '').trim().toLowerCase();
+
+  const rows = document.querySelectorAll('tr[data-res-row]');
+  let visibleCount = 0;
+  rows.forEach((tr) => {
+    const matchStatus = status === 'ALL' || tr.dataset.status === status;
+    const matchDate = !dateVal || tr.dataset.date === dateVal;
+    const matchQuery = !query || (tr.dataset.search || '').toLowerCase().includes(query);
+    const show = matchStatus && matchDate && matchQuery;
+    tr.style.display = show ? '' : 'none';
+    if (show) visibleCount += 1;
+  });
+
+  const countEl = document.getElementById('res-filter-count');
+  if (countEl) countEl.textContent = `총 ${visibleCount}건`;
+  const emptyRow = document.getElementById('res-empty-row');
+  if (emptyRow) emptyRow.style.display = visibleCount === 0 ? '' : 'none';
+}
+
+function resetAdminReservationFilters() {
+  const s = document.getElementById('res-filter-status');
+  const d = document.getElementById('res-filter-date');
+  const q = document.getElementById('res-filter-query');
+  if (s) s.value = 'ALL';
+  if (d) d.value = '';
+  if (q) q.value = '';
+  filterAdminReservations();
+}
+
 // 1. 예약 상세 / 확정 / 수정 / 취소
 async function openReservationModal(resNo) {
   currentResNo = resNo;

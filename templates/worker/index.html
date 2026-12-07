@@ -37,10 +37,20 @@
       </div>
     </div>
 
-    <div style="display:flex;gap:6px;margin-bottom:16px;">
+    <div style="display:flex;gap:6px;margin-bottom:10px;">
       <button type="button" class="btn btn-primary btn-sm" data-job-filter="ALL">전체 ({{ assigned|length }})</button>
       <button type="button" class="btn btn-outline btn-sm" data-job-filter="CONFIRMED">진행 예정 ({{ confirmed_jobs|length }})</button>
       <button type="button" class="btn btn-outline btn-sm" data-job-filter="COMPLETED">완료 ({{ completed_jobs|length }})</button>
+    </div>
+
+    <div style="display:flex;gap:6px;margin-bottom:16px;flex-wrap:wrap;">
+      <input id="worker-filter-date" type="date" class="form-input" style="flex:1;min-width:130px;padding:8px 10px;font-size:13px;" />
+      <input id="worker-filter-query" type="text" class="form-input" style="flex:1.4;min-width:150px;padding:8px 10px;font-size:13px;" placeholder="주소·예약번호 검색" />
+      <button type="button" class="btn btn-outline btn-sm" id="worker-filter-reset">초기화</button>
+    </div>
+
+    <div id="worker-empty-box" class="panel-card" style="display:none;text-align:center;color:var(--text-secondary);padding:28px 16px;">
+      조건에 맞는 배정 작업이 없습니다.
     </div>
 
     {% if not assigned %}
@@ -50,7 +60,7 @@
     {% endif %}
 
     {% for r in assigned %}
-    <article class="job-card" data-job-card="{{ r.reservation_number }}" data-job-status="{{ r.status }}">
+    <article class="job-card" data-job-card="{{ r.reservation_number }}" data-job-status="{{ r.status }}" data-job-date="{{ r.reserved_date }}" data-job-search="{{ r.reservation_number }} {{ r.address }} {{ r.customer_request or '' }}">
       <div class="job-top">
         <span class="job-time">{{ r.reserved_date }} {{ r.reserved_time }}</span>
         <span class="badge {% if r.status == 'CONFIRMED' %}badge-confirmed{% else %}badge-completed{% endif %}">
